@@ -1,0 +1,3395 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Écran maison</title>
+<meta name="theme-color" content="#0f1720">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg">
+<style>
+:root{--fond:#0f1720;--s1:#1a2631;--s2:#263542;--trait:#344553;--texte:#eef3f6;--doux:#a9bac6;--soleil:#ffc247;--eau:#6cb8f5;--ok:#5fd394;--alerte:#ffb454;--danger:#ff8878}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;min-height:100vh;background:#d9dee2;display:grid;place-items:center;font:16px/1.35 "Segoe UI",system-ui,sans-serif;color:var(--texte);overflow:hidden}
+@media (prefers-color-scheme:dark){body{background:#2a2f34}}
+#cadre{width:840px;height:520px;padding:20px;border-radius:22px;background:#0a0d10;position:absolute;left:50%;top:50%}
+body.plein #cadre{padding:0;width:800px;height:480px;border-radius:0}
+#ecran{position:relative;width:800px;height:480px;overflow:hidden;background:var(--fond);display:grid;grid-template-columns:84px 1fr;user-select:none}
+h1,h2,h3,p{margin:0}h1{font-size:20px}h2{font-size:17px}
+button,input{font:inherit;color:inherit}
+button{border:0;border-radius:10px;background:var(--s2);min-height:44px;padding:0 14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button.on{background:var(--soleil);color:#1b1400;font-weight:600}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--eau);outline-offset:-3px}
+.doux{color:var(--doux)}.petit{font-size:13px}
+nav{background:var(--s1);display:grid;grid-template-rows:repeat(5,1fr)}
+nav button{border-radius:0;background:none;display:grid;place-content:center;justify-items:center;gap:4px;font-size:13px;padding:0 2px;color:var(--doux);overflow:hidden}
+nav button.on{background:var(--fond);color:var(--soleil)}
+nav button span+span{max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#vue{min-width:0;height:480px;padding:10px 14px;display:flex;flex-direction:column;gap:9px}
+.barre{display:flex;gap:8px;align-items:center;flex:none}.barre .pousse{margin-left:auto}
+.onglets{gap:6px}.onglets button{padding:0 10px;font-size:15px;white-space:nowrap}
+.zone{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--trait) transparent}
+.fixe{flex:none}
+.vide{display:grid;place-items:center;height:100%;text-align:center;color:var(--doux);padding:20px}
+.vigi{display:flex;flex-wrap:wrap;gap:8px;flex:none}
+.vigi span{border-radius:8px;padding:5px 11px;font-weight:600;color:#1b1400}
+.n2{background:#ffe04a}.n3{background:#ff9d2e}.n4{background:#ff6b5e}
+/* tableaux horaires */
+.heures{display:grid;grid-auto-flow:column;grid-auto-columns:58px;width:max-content}
+.heures>div{display:grid;grid-template-rows:22px 34px repeat(8,32px);justify-items:center;align-items:center;border-left:1px solid var(--trait)}
+.heures>.titres{position:sticky;left:0;background:var(--fond);justify-items:start;width:108px;border:0;z-index:1;font-size:13px;color:var(--doux)}
+.heures .t{font-weight:600;font-size:17px}.heures .sombre{background:#16212c}
+.heures.detail{grid-auto-columns:68px;font-size:14px}
+.heures.detail>div{grid-template-rows:22px 34px repeat(7,26px)}
+.heures .titres{grid-column:1}.heures{grid-template-columns:108px}
+.meteo-ic{width:32px;height:32px;display:block}
+.j7{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;flex:none}
+.j7 button{height:116px;padding:6px 2px;display:grid;justify-items:center;align-content:space-between;background:var(--s1)}
+.j7 button.on{background:var(--s2);color:var(--texte);box-shadow:inset 0 0 0 2px var(--soleil);font-weight:400}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:0 4px;height:21.5px;text-align:center;border-bottom:1px solid var(--trait);font-weight:400}
+th:first-child{text-align:left;color:var(--doux);white-space:nowrap}
+thead th{color:var(--doux)}tr.total td,tr.total th{height:27px;font-weight:600;color:var(--texte)}
+td.mouille{color:var(--eau)}
+.tend{font-size:13px}.tend th,.tend td{padding:0 1px;height:23px}
+.cartes4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;flex:none}
+.bloc{background:var(--s1);border-radius:12px;padding:9px 11px;display:grid;gap:2px;align-content:start}
+.bloc b{font-size:17px;line-height:1.2}
+.frise{display:grid;gap:3px 2px;font-size:12px;align-items:center}.frise i{height:20px;border-radius:3px}
+.clearoutside{display:block;width:100%;max-width:672px;margin:8px auto 0;border-radius:8px}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;min-height:0}
+.deux .bloc{padding:14px 16px;gap:8px}.deux .bloc b{font-size:30px}
+dl{display:grid;grid-template-columns:1fr auto;gap:5px 12px;margin:0}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+svg text{fill:var(--doux);font-size:12px}
+/* cartes */
+.carte{position:relative;flex:1;min-height:0;border-radius:12px;overflow:hidden;background:var(--s1)}
+.carte iframe{border:0;width:100%;height:100%}.carte img.pression{width:100%;height:100%;object-fit:contain;background:#fff;display:block}
+.carte img.sat{width:100%;height:100%;display:block}
+.carte .tuile{position:absolute;width:256px;height:256px}.carte .fonds{filter:grayscale(.7) brightness(.62) contrast(1.1)}
+.carte .pin{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:var(--soleil);border:2px solid #000}
+.legende{position:absolute;left:8px;bottom:8px;background:#0f1720e6;padding:4px 9px;border-radius:7px;font-size:13px}
+.credit{position:absolute;right:0;bottom:0;background:#0f1720cc;font-size:11px;padding:2px 6px}
+.carte .fleche{position:absolute;top:50%;margin-top:-30px;height:60px;width:44px;padding:0;background:#0f1720cc;font-size:18px}
+.carte .titre{position:absolute;left:50%;top:6px;transform:translateX(-50%);background:#0f1720e6;padding:4px 12px;border-radius:8px;font-weight:600;font-size:14px;white-space:nowrap}
+.sauts{gap:6px}.sauts button{flex:1;padding:0 4px;font-size:15px;white-space:nowrap}.sauts .large{flex:1.9}
+/* pilote */
+.evo td,.evo th{height:auto;padding:3px 5px;line-height:1.25}.evo td{width:19%}
+.texte{margin:8px 0 0;padding:0 0 0 18px;display:grid;gap:5px;font-size:15px}
+.aero{background:var(--s1);border-radius:10px;padding:8px 11px;margin-bottom:8px;display:grid;gap:3px}
+.aero code{font:13px/1.4 Consolas,monospace;color:var(--doux);white-space:pre-wrap;overflow-wrap:anywhere}
+/* repas et courses */
+.semaine{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;height:100%;grid-template-rows:22px 1fr 1fr}
+.semaine h3{font-size:14px;text-align:center;color:var(--doux);font-weight:600}
+.semaine button{height:100%;padding:8px 3px;background:var(--s1);font-size:13.5px;hyphens:auto;line-height:1.25;display:grid;align-content:center;gap:6px;overflow-wrap:anywhere}
+.semaine button.plein{background:var(--s2)}
+.stepper{display:flex;align-items:center;gap:6px}.stepper button{width:46px;font-size:22px;padding:0}.stepper b{min-width:104px;text-align:center}
+.liste{columns:2;column-gap:12px}
+.liste section{break-inside:avoid;margin-bottom:10px}.liste h2{color:var(--soleil);font-size:15px;margin-bottom:2px}
+.liste button{width:100%;display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;text-align:left;background:none;border-radius:8px;padding:0 6px}
+.case{width:22px;height:22px;border:2px solid var(--doux);border-radius:6px;display:grid;place-items:center;font-size:15px;line-height:1;color:#06210f}
+.fait .case{background:var(--ok);border-color:var(--ok)}.fait .nom{text-decoration:line-through;color:var(--doux)}
+.choix{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.choix button{min-height:56px;padding:6px 8px;background:var(--s1);font-size:15px}.choix button.on{background:var(--soleil)}
+.puces{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+input[type=text]{height:44px;border-radius:10px;border:1px solid var(--trait);background:var(--s1);padding:0 12px;flex:1;min-width:0;user-select:text}
+#dessus{position:absolute;inset:0;background:var(--fond);padding:12px 14px;display:flex;flex-direction:column;gap:10px;z-index:5}
+.qr{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center;flex:1;min-height:0}
+.qr svg{width:370px;height:370px;background:#fff;border-radius:8px;display:block}
+/* veille */
+#veille{position:absolute;inset:0;background:var(--fond);z-index:10;padding:24px 32px;display:flex;flex-direction:column;align-items:stretch;cursor:pointer;border-radius:0;text-align:left;width:800px;height:480px;font-weight:400}
+#veille .gros{font-size:108px;line-height:1;font-weight:300;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+#veille .bas{margin-top:auto;display:flex;justify-content:space-between;align-items:end}
+#veille .points{display:flex;gap:7px}#veille .points i{width:8px;height:8px;border-radius:50%;background:var(--trait)}#veille .points i.on{background:var(--soleil)}
+#veille .grand .meteo-ic{width:88px;height:88px}#veille .mini .meteo-ic{width:38px;height:38px}
+#veille h1{font-size:28px;margin-bottom:18px}
+.mini{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;text-align:center}.mini>div{display:grid;justify-items:center;gap:4px}
+#message{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--texte);color:#111;padding:9px 16px;border-radius:10px;z-index:20;font-weight:600;white-space:nowrap}
+[hidden]{display:none!important}
+/* telephone tenu droit : menu en bas, contenu sur toute la largeur */
+@media (max-width:700px) and (orientation:portrait){
+body{display:block;background:var(--fond)}
+#cadre,body.plein #cadre{position:static;width:100%;height:100dvh;padding:0;border-radius:0;transform:none!important}
+#ecran{width:100%;height:100%;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 62px}
+nav{order:2;grid-template-rows:none;grid-template-columns:repeat(5,1fr)}
+#vue{height:auto;min-height:0;padding:10px}
+.barre{flex-wrap:wrap}.onglets{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.onglets button{flex:none}
+.j7{gap:3px}.j7 button{font-size:14px}.j7 .meteo-ic{width:27px;height:27px}
+.cartes4{grid-template-columns:1fr 1fr}.deux{grid-template-columns:1fr;overflow:auto}
+.evo{min-width:560px}.zone table:not(.tend):not(.evo){min-width:560px}.tend{display:block;overflow-x:auto}.tend th,.tend td{min-width:44px}
+.sauts{display:grid;grid-template-columns:repeat(4,1fr)}.sauts button{font-size:14px;white-space:normal;line-height:1.1}.carte img.sat{object-fit:cover}.carte{min-height:240px}
+.semaine{grid-auto-flow:column;grid-template-columns:38px 1fr 1fr;grid-template-rows:repeat(7,minmax(54px,1fr))}
+.semaine h3{align-self:center}.semaine button{gap:2px}.semaine button>span:first-child{display:none}
+.liste{columns:1}.choix{grid-template-columns:1fr 1fr}
+.qr{grid-template-columns:1fr;justify-items:center;overflow:auto;align-content:start}.qr svg{width:min(86vw,370px);height:auto}
+#veille{width:100%;height:100%;padding:22px 16px}#veille .gros{font-size:76px}#veille .grand .meteo-ic{width:60px;height:60px}
+#veille .mini{gap:2px;font-size:14px}#veille .mini .meteo-ic{width:30px;height:30px}
+}
+</style>
+</head>
+<body>
+<div id="cadre"><div id="ecran">
+<nav id="nav" aria-label="Menu"></nav>
+<main id="vue"></main>
+<div id="dessus" hidden></div>
+<button id="veille" hidden aria-label="Écran de veille. Toucher pour revenir au menu."></button>
+<div id="message" role="status" hidden></div>
+</div></div>
+<script>
+//---------------------------------------------------------------------
+//
+// QR Code Generator for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//  http://www.opensource.org/licenses/mit-license.php
+//
+// The word 'QR Code' is registered trademark of
+// DENSO WAVE INCORPORATED
+//  http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+
+var qrcode = function() {
+
+  //---------------------------------------------------------------------
+  // qrcode
+  //---------------------------------------------------------------------
+
+  /**
+   * qrcode
+   * @param typeNumber 1 to 40
+   * @param errorCorrectionLevel 'L','M','Q','H'
+   */
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1) {
+            modules[row][col] = null;
+          }
+        }
+        return modules;
+      }(_moduleCount);
+
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+
+      if (_typeNumber >= 7) {
+        setupTypeNumber(test);
+      }
+
+      if (_dataCache == null) {
+        _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      }
+
+      mapData(_dataCache, maskPattern);
+    };
+
+    var setupPositionProbePattern = function(row, col) {
+
+      for (var r = -1; r <= 7; r += 1) {
+
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+
+        for (var c = -1; c <= 7; c += 1) {
+
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+
+          if ( (0 <= r && r <= 6 && (c == 0 || c == 6) )
+              || (0 <= c && c <= 6 && (r == 0 || r == 6) )
+              || (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+
+    var getBestMaskPattern = function() {
+
+      var minLostPoint = 0;
+      var pattern = 0;
+
+      for (var i = 0; i < 8; i += 1) {
+
+        makeImpl(true, i);
+
+        var lostPoint = QRUtil.getLostPoint(_this);
+
+        if (i == 0 || minLostPoint > lostPoint) {
+          minLostPoint = lostPoint;
+          pattern = i;
+        }
+      }
+
+      return pattern;
+    };
+
+    var setupTimingPattern = function() {
+
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) {
+          continue;
+        }
+        _modules[r][6] = (r % 2 == 0);
+      }
+
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) {
+          continue;
+        }
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+
+    var setupPositionAdjustPattern = function() {
+
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+
+      for (var i = 0; i < pos.length; i += 1) {
+
+        for (var j = 0; j < pos.length; j += 1) {
+
+          var row = pos[i];
+          var col = pos[j];
+
+          if (_modules[row][col] != null) {
+            continue;
+          }
+
+          for (var r = -2; r <= 2; r += 1) {
+
+            for (var c = -2; c <= 2; c += 1) {
+
+              if (r == -2 || r == 2 || c == -2 || c == 2
+                  || (r == 0 && c == 0) ) {
+                _modules[row + r][col + c] = true;
+              } else {
+                _modules[row + r][col + c] = false;
+              }
+            }
+          }
+        }
+      }
+    };
+
+    var setupTypeNumber = function(test) {
+
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+
+    var setupTypeInfo = function(test, maskPattern) {
+
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+
+      // vertical
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 6) {
+          _modules[i][8] = mod;
+        } else if (i < 8) {
+          _modules[i + 1][8] = mod;
+        } else {
+          _modules[_moduleCount - 15 + i][8] = mod;
+        }
+      }
+
+      // horizontal
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 8) {
+          _modules[8][_moduleCount - i - 1] = mod;
+        } else if (i < 9) {
+          _modules[8][15 - i - 1 + 1] = mod;
+        } else {
+          _modules[8][15 - i - 1] = mod;
+        }
+      }
+
+      // fixed module
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+
+    var mapData = function(data, maskPattern) {
+
+      var inc = -1;
+      var row = _moduleCount - 1;
+      var bitIndex = 7;
+      var byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+
+        if (col == 6) col -= 1;
+
+        while (true) {
+
+          for (var c = 0; c < 2; c += 1) {
+
+            if (_modules[row][col - c] == null) {
+
+              var dark = false;
+
+              if (byteIndex < data.length) {
+                dark = ( ( (data[byteIndex] >>> bitIndex) & 1) == 1);
+              }
+
+              var mask = maskFunc(row, col - c);
+
+              if (mask) {
+                dark = !dark;
+              }
+
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+
+              if (bitIndex == -1) {
+                byteIndex += 1;
+                bitIndex = 7;
+              }
+            }
+          }
+
+          row += inc;
+
+          if (row < 0 || _moduleCount <= row) {
+            row -= inc;
+            inc = -inc;
+            break;
+          }
+        }
+      }
+    };
+
+    var createBytes = function(buffer, rsBlocks) {
+
+      var offset = 0;
+
+      var maxDcCount = 0;
+      var maxEcCount = 0;
+
+      var dcdata = new Array(rsBlocks.length);
+      var ecdata = new Array(rsBlocks.length);
+
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+
+        dcdata[r] = new Array(dcCount);
+
+        for (var i = 0; i < dcdata[r].length; i += 1) {
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        }
+        offset += dcCount;
+
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0)? modPoly.getAt(modIndex) : 0;
+        }
+      }
+
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalCodeCount += rsBlocks[i].totalCount;
+      }
+
+      var data = new Array(totalCodeCount);
+      var index = 0;
+
+      for (var i = 0; i < maxDcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < dcdata[r].length) {
+            data[index] = dcdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      for (var i = 0; i < maxEcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < ecdata[r].length) {
+            data[index] = ecdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      return data;
+    };
+
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+
+      var buffer = qrBitBuffer();
+
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+        data.write(buffer);
+      }
+
+      // calc num max data.
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalDataCount += rsBlocks[i].dataCount;
+      }
+
+      if (buffer.getLengthInBits() > totalDataCount * 8) {
+        throw 'code length overflow. ('
+          + buffer.getLengthInBits()
+          + '>'
+          + totalDataCount * 8
+          + ')';
+      }
+
+      // end code
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+        buffer.put(0, 4);
+      }
+
+      // padding
+      while (buffer.getLengthInBits() % 8 != 0) {
+        buffer.putBit(false);
+      }
+
+      // padding
+      while (true) {
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD0, 8);
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD1, 8);
+      }
+
+      return createBytes(buffer, rsBlocks);
+    };
+
+    _this.addData = function(data, mode) {
+
+      mode = mode || 'Byte';
+
+      var newData = null;
+
+      switch(mode) {
+      case 'Numeric' :
+        newData = qrNumber(data);
+        break;
+      case 'Alphanumeric' :
+        newData = qrAlphaNum(data);
+        break;
+      case 'Byte' :
+        newData = qr8BitByte(data);
+        break;
+      case 'Kanji' :
+        newData = qrKanji(data);
+        break;
+      default :
+        throw 'mode:' + mode;
+      }
+
+      _dataList.push(newData);
+      _dataCache = null;
+    };
+
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) {
+        throw row + ',' + col;
+      }
+      return _modules[row][col];
+    };
+
+    _this.getModuleCount = function() {
+      return _moduleCount;
+    };
+
+    _this.make = function() {
+      if (_typeNumber < 1) {
+        var typeNumber = 1;
+
+        for (; typeNumber < 40; typeNumber++) {
+          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
+          var buffer = qrBitBuffer();
+
+          for (var i = 0; i < _dataList.length; i++) {
+            var data = _dataList[i];
+            buffer.put(data.getMode(), 4);
+            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+            data.write(buffer);
+          }
+
+          var totalDataCount = 0;
+          for (var i = 0; i < rsBlocks.length; i++) {
+            totalDataCount += rsBlocks[i].dataCount;
+          }
+
+          if (buffer.getLengthInBits() <= totalDataCount * 8) {
+            break;
+          }
+        }
+
+        _typeNumber = typeNumber;
+      }
+
+      makeImpl(false, getBestMaskPattern() );
+    };
+
+    _this.createTableTag = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var qrHtml = '';
+
+      qrHtml += '<table style="';
+      qrHtml += ' border-width: 0px; border-style: none;';
+      qrHtml += ' border-collapse: collapse;';
+      qrHtml += ' padding: 0px; margin: ' + margin + 'px;';
+      qrHtml += '">';
+      qrHtml += '<tbody>';
+
+      for (var r = 0; r < _this.getModuleCount(); r += 1) {
+
+        qrHtml += '<tr>';
+
+        for (var c = 0; c < _this.getModuleCount(); c += 1) {
+          qrHtml += '<td style="';
+          qrHtml += ' border-width: 0px; border-style: none;';
+          qrHtml += ' border-collapse: collapse;';
+          qrHtml += ' padding: 0px; margin: 0px;';
+          qrHtml += ' width: ' + cellSize + 'px;';
+          qrHtml += ' height: ' + cellSize + 'px;';
+          qrHtml += ' background-color: ';
+          qrHtml += _this.isDark(r, c)? '#000000' : '#ffffff';
+          qrHtml += ';';
+          qrHtml += '"/>';
+        }
+
+        qrHtml += '</tr>';
+      }
+
+      qrHtml += '</tbody>';
+      qrHtml += '</table>';
+
+      return qrHtml;
+    };
+
+    _this.createSvgTag = function(cellSize, margin, alt, title) {
+
+      var opts = {};
+      if (typeof arguments[0] == 'object') {
+        // Called by options.
+        opts = arguments[0];
+        // overwrite cellSize and margin.
+        cellSize = opts.cellSize;
+        margin = opts.margin;
+        alt = opts.alt;
+        title = opts.title;
+      }
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      // Compose alt property surrogate
+      alt = (typeof alt === 'string') ? {text: alt} : alt || {};
+      alt.text = alt.text || null;
+      alt.id = (alt.text) ? alt.id || 'qrcode-description' : null;
+
+      // Compose title property surrogate
+      title = (typeof title === 'string') ? {text: title} : title || {};
+      title.text = title.text || null;
+      title.id = (title.text) ? title.id || 'qrcode-title' : null;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var c, mc, r, mr, qrSvg='', rect;
+
+      rect = 'l' + cellSize + ',0 0,' + cellSize +
+        ' -' + cellSize + ',0 0,-' + cellSize + 'z ';
+
+      qrSvg += '<svg version="1.1" xmlns="http://www.w3.org/2000/svg"';
+      qrSvg += !opts.scalable ? ' width="' + size + 'px" height="' + size + 'px"' : '';
+      qrSvg += ' viewBox="0 0 ' + size + ' ' + size + '" ';
+      qrSvg += ' preserveAspectRatio="xMinYMin meet"';
+      qrSvg += (title.text || alt.text) ? ' role="img" aria-labelledby="' +
+          escapeXml([title.id, alt.id].join(' ').trim() ) + '"' : '';
+      qrSvg += '>';
+      qrSvg += (title.text) ? '<title id="' + escapeXml(title.id) + '">' +
+          escapeXml(title.text) + '</title>' : '';
+      qrSvg += (alt.text) ? '<description id="' + escapeXml(alt.id) + '">' +
+          escapeXml(alt.text) + '</description>' : '';
+      qrSvg += '<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>';
+      qrSvg += '<path d="';
+
+      for (r = 0; r < _this.getModuleCount(); r += 1) {
+        mr = r * cellSize + margin;
+        for (c = 0; c < _this.getModuleCount(); c += 1) {
+          if (_this.isDark(r, c) ) {
+            mc = c*cellSize+margin;
+            qrSvg += 'M' + mc + ',' + mr + rect;
+          }
+        }
+      }
+
+      qrSvg += '" stroke="transparent" fill="black"/>';
+      qrSvg += '</svg>';
+
+      return qrSvg;
+    };
+
+    _this.createDataURL = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      return createDataURL(size, size, function(x, y) {
+        if (min <= x && x < max && min <= y && y < max) {
+          var c = Math.floor( (x - min) / cellSize);
+          var r = Math.floor( (y - min) / cellSize);
+          return _this.isDark(r, c)? 0 : 1;
+        } else {
+          return 1;
+        }
+      } );
+    };
+
+    _this.createImgTag = function(cellSize, margin, alt) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+
+      var img = '';
+      img += '<img';
+      img += '\u0020src="';
+      img += _this.createDataURL(cellSize, margin);
+      img += '"';
+      img += '\u0020width="';
+      img += size;
+      img += '"';
+      img += '\u0020height="';
+      img += size;
+      img += '"';
+      if (alt) {
+        img += '\u0020alt="';
+        img += escapeXml(alt);
+        img += '"';
+      }
+      img += '/>';
+
+      return img;
+    };
+
+    var escapeXml = function(s) {
+      var escaped = '';
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charAt(i);
+        switch(c) {
+        case '<': escaped += '&lt;'; break;
+        case '>': escaped += '&gt;'; break;
+        case '&': escaped += '&amp;'; break;
+        case '"': escaped += '&quot;'; break;
+        default : escaped += c; break;
+        }
+      }
+      return escaped;
+    };
+
+    var _createHalfASCII = function(margin) {
+      var cellSize = 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r1, r2, p;
+
+      var blocks = {
+        '██': '█',
+        '█ ': '▀',
+        ' █': '▄',
+        '  ': ' '
+      };
+
+      var blocksLastLineNoMargin = {
+        '██': '▀',
+        '█ ': '▀',
+        ' █': ' ',
+        '  ': ' '
+      };
+
+      var ascii = '';
+      for (y = 0; y < size; y += 2) {
+        r1 = Math.floor((y - min) / cellSize);
+        r2 = Math.floor((y + 1 - min) / cellSize);
+        for (x = 0; x < size; x += 1) {
+          p = '█';
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r1, Math.floor((x - min) / cellSize))) {
+            p = ' ';
+          }
+
+          if (min <= x && x < max && min <= y+1 && y+1 < max && _this.isDark(r2, Math.floor((x - min) / cellSize))) {
+            p += ' ';
+          }
+          else {
+            p += '█';
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          ascii += (margin < 1 && y+1 >= max) ? blocksLastLineNoMargin[p] : blocks[p];
+        }
+
+        ascii += '\n';
+      }
+
+      if (size % 2 && margin > 0) {
+        return ascii.substring(0, ascii.length - size - 1) + Array(size+1).join('▀');
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.createASCII = function(cellSize, margin) {
+      cellSize = cellSize || 1;
+
+      if (cellSize < 2) {
+        return _createHalfASCII(margin);
+      }
+
+      cellSize -= 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r, p;
+
+      var white = Array(cellSize+1).join('██');
+      var black = Array(cellSize+1).join('  ');
+
+      var ascii = '';
+      var line = '';
+      for (y = 0; y < size; y += 1) {
+        r = Math.floor( (y - min) / cellSize);
+        line = '';
+        for (x = 0; x < size; x += 1) {
+          p = 1;
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r, Math.floor((x - min) / cellSize))) {
+            p = 0;
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          line += p ? white : black;
+        }
+
+        for (r = 0; r < cellSize; r += 1) {
+          ascii += line + '\n';
+        }
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.renderTo2dContext = function(context, cellSize) {
+      cellSize = cellSize || 2;
+      var length = _this.getModuleCount();
+      for (var row = 0; row < length; row++) {
+        for (var col = 0; col < length; col++) {
+          context.fillStyle = _this.isDark(row, col) ? 'black' : 'white';
+          context.fillRect(row * cellSize, col * cellSize, cellSize, cellSize);
+        }
+      }
+    }
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrcode.stringToBytes
+  //---------------------------------------------------------------------
+
+  qrcode.stringToBytesFuncs = {
+    'default' : function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        bytes.push(c & 0xff);
+      }
+      return bytes;
+    }
+  };
+
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
+
+  //---------------------------------------------------------------------
+  // qrcode.createStringToBytes
+  //---------------------------------------------------------------------
+
+  /**
+   * @param unicodeData base64 string of byte array.
+   * [16bit Unicode],[16bit Bytes], ...
+   * @param numChars
+   */
+  qrcode.createStringToBytes = function(unicodeData, numChars) {
+
+    // create conversion map.
+
+    var unicodeMap = function() {
+
+      var bin = base64DecodeInputStream(unicodeData);
+      var read = function() {
+        var b = bin.read();
+        if (b == -1) throw 'eof';
+        return b;
+      };
+
+      var count = 0;
+      var unicodeMap = {};
+      while (true) {
+        var b0 = bin.read();
+        if (b0 == -1) break;
+        var b1 = read();
+        var b2 = read();
+        var b3 = read();
+        var k = String.fromCharCode( (b0 << 8) | b1);
+        var v = (b2 << 8) | b3;
+        unicodeMap[k] = v;
+        count += 1;
+      }
+      if (count != numChars) {
+        throw count + ' != ' + numChars;
+      }
+
+      return unicodeMap;
+    }();
+
+    var unknownChar = '?'.charCodeAt(0);
+
+    return function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        if (c < 128) {
+          bytes.push(c);
+        } else {
+          var b = unicodeMap[s.charAt(i)];
+          if (typeof b == 'number') {
+            if ( (b & 0xff) == b) {
+              // 1byte
+              bytes.push(b);
+            } else {
+              // 2bytes
+              bytes.push(b >>> 8);
+              bytes.push(b & 0xff);
+            }
+          } else {
+            bytes.push(unknownChar);
+          }
+        }
+      }
+      return bytes;
+    };
+  };
+
+  //---------------------------------------------------------------------
+  // QRMode
+  //---------------------------------------------------------------------
+
+  var QRMode = {
+    MODE_NUMBER :    1 << 0,
+    MODE_ALPHA_NUM : 1 << 1,
+    MODE_8BIT_BYTE : 1 << 2,
+    MODE_KANJI :     1 << 3
+  };
+
+  //---------------------------------------------------------------------
+  // QRErrorCorrectionLevel
+  //---------------------------------------------------------------------
+
+  var QRErrorCorrectionLevel = {
+    L : 1,
+    M : 0,
+    Q : 3,
+    H : 2
+  };
+
+  //---------------------------------------------------------------------
+  // QRMaskPattern
+  //---------------------------------------------------------------------
+
+  var QRMaskPattern = {
+    PATTERN000 : 0,
+    PATTERN001 : 1,
+    PATTERN010 : 2,
+    PATTERN011 : 3,
+    PATTERN100 : 4,
+    PATTERN101 : 5,
+    PATTERN110 : 6,
+    PATTERN111 : 7
+  };
+
+  //---------------------------------------------------------------------
+  // QRUtil
+  //---------------------------------------------------------------------
+
+  var QRUtil = function() {
+
+    var PATTERN_POSITION_TABLE = [
+      [],
+      [6, 18],
+      [6, 22],
+      [6, 26],
+      [6, 30],
+      [6, 34],
+      [6, 22, 38],
+      [6, 24, 42],
+      [6, 26, 46],
+      [6, 28, 50],
+      [6, 30, 54],
+      [6, 32, 58],
+      [6, 34, 62],
+      [6, 26, 46, 66],
+      [6, 26, 48, 70],
+      [6, 26, 50, 74],
+      [6, 30, 54, 78],
+      [6, 30, 56, 82],
+      [6, 30, 58, 86],
+      [6, 34, 62, 90],
+      [6, 28, 50, 72, 94],
+      [6, 26, 50, 74, 98],
+      [6, 30, 54, 78, 102],
+      [6, 28, 54, 80, 106],
+      [6, 32, 58, 84, 110],
+      [6, 30, 58, 86, 114],
+      [6, 34, 62, 90, 118],
+      [6, 26, 50, 74, 98, 122],
+      [6, 30, 54, 78, 102, 126],
+      [6, 26, 52, 78, 104, 130],
+      [6, 30, 56, 82, 108, 134],
+      [6, 34, 60, 86, 112, 138],
+      [6, 30, 58, 86, 114, 142],
+      [6, 34, 62, 90, 118, 146],
+      [6, 30, 54, 78, 102, 126, 150],
+      [6, 24, 50, 76, 102, 128, 154],
+      [6, 28, 54, 80, 106, 132, 158],
+      [6, 32, 58, 84, 110, 136, 162],
+      [6, 26, 54, 82, 110, 138, 166],
+      [6, 30, 58, 86, 114, 142, 170]
+    ];
+    var G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+    var G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+    var G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+
+    var _this = {};
+
+    var getBCHDigit = function(data) {
+      var digit = 0;
+      while (data != 0) {
+        digit += 1;
+        data >>>= 1;
+      }
+      return digit;
+    };
+
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) {
+        d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15) ) );
+      }
+      return ( (data << 10) | d) ^ G15_MASK;
+    };
+
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) {
+        d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18) ) );
+      }
+      return (data << 12) | d;
+    };
+
+    _this.getPatternPosition = function(typeNumber) {
+      return PATTERN_POSITION_TABLE[typeNumber - 1];
+    };
+
+    _this.getMaskFunction = function(maskPattern) {
+
+      switch (maskPattern) {
+
+      case QRMaskPattern.PATTERN000 :
+        return function(i, j) { return (i + j) % 2 == 0; };
+      case QRMaskPattern.PATTERN001 :
+        return function(i, j) { return i % 2 == 0; };
+      case QRMaskPattern.PATTERN010 :
+        return function(i, j) { return j % 3 == 0; };
+      case QRMaskPattern.PATTERN011 :
+        return function(i, j) { return (i + j) % 3 == 0; };
+      case QRMaskPattern.PATTERN100 :
+        return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 == 0; };
+      case QRMaskPattern.PATTERN101 :
+        return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case QRMaskPattern.PATTERN110 :
+        return function(i, j) { return ( (i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case QRMaskPattern.PATTERN111 :
+        return function(i, j) { return ( (i * j) % 3 + (i + j) % 2) % 2 == 0; };
+
+      default :
+        throw 'bad maskPattern:' + maskPattern;
+      }
+    };
+
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) {
+        a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0) );
+      }
+      return a;
+    };
+
+    _this.getLengthInBits = function(mode, type) {
+
+      if (1 <= type && type < 10) {
+
+        // 1 - 9
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 10;
+        case QRMode.MODE_ALPHA_NUM : return 9;
+        case QRMode.MODE_8BIT_BYTE : return 8;
+        case QRMode.MODE_KANJI     : return 8;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 27) {
+
+        // 10 - 26
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 12;
+        case QRMode.MODE_ALPHA_NUM : return 11;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 10;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 41) {
+
+        // 27 - 40
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 14;
+        case QRMode.MODE_ALPHA_NUM : return 13;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 12;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else {
+        throw 'type:' + type;
+      }
+    };
+
+    _this.getLostPoint = function(qrcode) {
+
+      var moduleCount = qrcode.getModuleCount();
+
+      var lostPoint = 0;
+
+      // LEVEL1
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount; col += 1) {
+
+          var sameCount = 0;
+          var dark = qrcode.isDark(row, col);
+
+          for (var r = -1; r <= 1; r += 1) {
+
+            if (row + r < 0 || moduleCount <= row + r) {
+              continue;
+            }
+
+            for (var c = -1; c <= 1; c += 1) {
+
+              if (col + c < 0 || moduleCount <= col + c) {
+                continue;
+              }
+
+              if (r == 0 && c == 0) {
+                continue;
+              }
+
+              if (dark == qrcode.isDark(row + r, col + c) ) {
+                sameCount += 1;
+              }
+            }
+          }
+
+          if (sameCount > 5) {
+            lostPoint += (3 + sameCount - 5);
+          }
+        }
+      };
+
+      // LEVEL2
+
+      for (var row = 0; row < moduleCount - 1; row += 1) {
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col) ) count += 1;
+          if (qrcode.isDark(row + 1, col) ) count += 1;
+          if (qrcode.isDark(row, col + 1) ) count += 1;
+          if (qrcode.isDark(row + 1, col + 1) ) count += 1;
+          if (count == 0 || count == 4) {
+            lostPoint += 3;
+          }
+        }
+      }
+
+      // LEVEL3
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount - 6; col += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row, col + 1)
+              &&  qrcode.isDark(row, col + 2)
+              &&  qrcode.isDark(row, col + 3)
+              &&  qrcode.isDark(row, col + 4)
+              && !qrcode.isDark(row, col + 5)
+              &&  qrcode.isDark(row, col + 6) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount - 6; row += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row + 1, col)
+              &&  qrcode.isDark(row + 2, col)
+              &&  qrcode.isDark(row + 3, col)
+              &&  qrcode.isDark(row + 4, col)
+              && !qrcode.isDark(row + 5, col)
+              &&  qrcode.isDark(row + 6, col) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      // LEVEL4
+
+      var darkCount = 0;
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount; row += 1) {
+          if (qrcode.isDark(row, col) ) {
+            darkCount += 1;
+          }
+        }
+      }
+
+      var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+      lostPoint += ratio * 10;
+
+      return lostPoint;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // QRMath
+  //---------------------------------------------------------------------
+
+  var QRMath = function() {
+
+    var EXP_TABLE = new Array(256);
+    var LOG_TABLE = new Array(256);
+
+    // initialize tables
+    for (var i = 0; i < 8; i += 1) {
+      EXP_TABLE[i] = 1 << i;
+    }
+    for (var i = 8; i < 256; i += 1) {
+      EXP_TABLE[i] = EXP_TABLE[i - 4]
+        ^ EXP_TABLE[i - 5]
+        ^ EXP_TABLE[i - 6]
+        ^ EXP_TABLE[i - 8];
+    }
+    for (var i = 0; i < 255; i += 1) {
+      LOG_TABLE[EXP_TABLE[i] ] = i;
+    }
+
+    var _this = {};
+
+    _this.glog = function(n) {
+
+      if (n < 1) {
+        throw 'glog(' + n + ')';
+      }
+
+      return LOG_TABLE[n];
+    };
+
+    _this.gexp = function(n) {
+
+      while (n < 0) {
+        n += 255;
+      }
+
+      while (n >= 256) {
+        n -= 255;
+      }
+
+      return EXP_TABLE[n];
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrPolynomial
+  //---------------------------------------------------------------------
+
+  function qrPolynomial(num, shift) {
+
+    if (typeof num.length == 'undefined') {
+      throw num.length + '/' + shift;
+    }
+
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) {
+        offset += 1;
+      }
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) {
+        _num[i] = num[i + offset];
+      }
+      return _num;
+    }();
+
+    var _this = {};
+
+    _this.getAt = function(index) {
+      return _num[index];
+    };
+
+    _this.getLength = function() {
+      return _num.length;
+    };
+
+    _this.multiply = function(e) {
+
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        for (var j = 0; j < e.getLength(); j += 1) {
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i) ) + QRMath.glog(e.getAt(j) ) );
+        }
+      }
+
+      return qrPolynomial(num, 0);
+    };
+
+    _this.mod = function(e) {
+
+      if (_this.getLength() - e.getLength() < 0) {
+        return _this;
+      }
+
+      var ratio = QRMath.glog(_this.getAt(0) ) - QRMath.glog(e.getAt(0) );
+
+      var num = new Array(_this.getLength() );
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        num[i] = _this.getAt(i);
+      }
+
+      for (var i = 0; i < e.getLength(); i += 1) {
+        num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i) ) + ratio);
+      }
+
+      // recursive call
+      return qrPolynomial(num, 0).mod(e);
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // QRRSBlock
+  //---------------------------------------------------------------------
+
+  var QRRSBlock = function() {
+
+    var RS_BLOCK_TABLE = [
+
+      // L
+      // M
+      // Q
+      // H
+
+      // 1
+      [1, 26, 19],
+      [1, 26, 16],
+      [1, 26, 13],
+      [1, 26, 9],
+
+      // 2
+      [1, 44, 34],
+      [1, 44, 28],
+      [1, 44, 22],
+      [1, 44, 16],
+
+      // 3
+      [1, 70, 55],
+      [1, 70, 44],
+      [2, 35, 17],
+      [2, 35, 13],
+
+      // 4
+      [1, 100, 80],
+      [2, 50, 32],
+      [2, 50, 24],
+      [4, 25, 9],
+
+      // 5
+      [1, 134, 108],
+      [2, 67, 43],
+      [2, 33, 15, 2, 34, 16],
+      [2, 33, 11, 2, 34, 12],
+
+      // 6
+      [2, 86, 68],
+      [4, 43, 27],
+      [4, 43, 19],
+      [4, 43, 15],
+
+      // 7
+      [2, 98, 78],
+      [4, 49, 31],
+      [2, 32, 14, 4, 33, 15],
+      [4, 39, 13, 1, 40, 14],
+
+      // 8
+      [2, 121, 97],
+      [2, 60, 38, 2, 61, 39],
+      [4, 40, 18, 2, 41, 19],
+      [4, 40, 14, 2, 41, 15],
+
+      // 9
+      [2, 146, 116],
+      [3, 58, 36, 2, 59, 37],
+      [4, 36, 16, 4, 37, 17],
+      [4, 36, 12, 4, 37, 13],
+
+      // 10
+      [2, 86, 68, 2, 87, 69],
+      [4, 69, 43, 1, 70, 44],
+      [6, 43, 19, 2, 44, 20],
+      [6, 43, 15, 2, 44, 16],
+
+      // 11
+      [4, 101, 81],
+      [1, 80, 50, 4, 81, 51],
+      [4, 50, 22, 4, 51, 23],
+      [3, 36, 12, 8, 37, 13],
+
+      // 12
+      [2, 116, 92, 2, 117, 93],
+      [6, 58, 36, 2, 59, 37],
+      [4, 46, 20, 6, 47, 21],
+      [7, 42, 14, 4, 43, 15],
+
+      // 13
+      [4, 133, 107],
+      [8, 59, 37, 1, 60, 38],
+      [8, 44, 20, 4, 45, 21],
+      [12, 33, 11, 4, 34, 12],
+
+      // 14
+      [3, 145, 115, 1, 146, 116],
+      [4, 64, 40, 5, 65, 41],
+      [11, 36, 16, 5, 37, 17],
+      [11, 36, 12, 5, 37, 13],
+
+      // 15
+      [5, 109, 87, 1, 110, 88],
+      [5, 65, 41, 5, 66, 42],
+      [5, 54, 24, 7, 55, 25],
+      [11, 36, 12, 7, 37, 13],
+
+      // 16
+      [5, 122, 98, 1, 123, 99],
+      [7, 73, 45, 3, 74, 46],
+      [15, 43, 19, 2, 44, 20],
+      [3, 45, 15, 13, 46, 16],
+
+      // 17
+      [1, 135, 107, 5, 136, 108],
+      [10, 74, 46, 1, 75, 47],
+      [1, 50, 22, 15, 51, 23],
+      [2, 42, 14, 17, 43, 15],
+
+      // 18
+      [5, 150, 120, 1, 151, 121],
+      [9, 69, 43, 4, 70, 44],
+      [17, 50, 22, 1, 51, 23],
+      [2, 42, 14, 19, 43, 15],
+
+      // 19
+      [3, 141, 113, 4, 142, 114],
+      [3, 70, 44, 11, 71, 45],
+      [17, 47, 21, 4, 48, 22],
+      [9, 39, 13, 16, 40, 14],
+
+      // 20
+      [3, 135, 107, 5, 136, 108],
+      [3, 67, 41, 13, 68, 42],
+      [15, 54, 24, 5, 55, 25],
+      [15, 43, 15, 10, 44, 16],
+
+      // 21
+      [4, 144, 116, 4, 145, 117],
+      [17, 68, 42],
+      [17, 50, 22, 6, 51, 23],
+      [19, 46, 16, 6, 47, 17],
+
+      // 22
+      [2, 139, 111, 7, 140, 112],
+      [17, 74, 46],
+      [7, 54, 24, 16, 55, 25],
+      [34, 37, 13],
+
+      // 23
+      [4, 151, 121, 5, 152, 122],
+      [4, 75, 47, 14, 76, 48],
+      [11, 54, 24, 14, 55, 25],
+      [16, 45, 15, 14, 46, 16],
+
+      // 24
+      [6, 147, 117, 4, 148, 118],
+      [6, 73, 45, 14, 74, 46],
+      [11, 54, 24, 16, 55, 25],
+      [30, 46, 16, 2, 47, 17],
+
+      // 25
+      [8, 132, 106, 4, 133, 107],
+      [8, 75, 47, 13, 76, 48],
+      [7, 54, 24, 22, 55, 25],
+      [22, 45, 15, 13, 46, 16],
+
+      // 26
+      [10, 142, 114, 2, 143, 115],
+      [19, 74, 46, 4, 75, 47],
+      [28, 50, 22, 6, 51, 23],
+      [33, 46, 16, 4, 47, 17],
+
+      // 27
+      [8, 152, 122, 4, 153, 123],
+      [22, 73, 45, 3, 74, 46],
+      [8, 53, 23, 26, 54, 24],
+      [12, 45, 15, 28, 46, 16],
+
+      // 28
+      [3, 147, 117, 10, 148, 118],
+      [3, 73, 45, 23, 74, 46],
+      [4, 54, 24, 31, 55, 25],
+      [11, 45, 15, 31, 46, 16],
+
+      // 29
+      [7, 146, 116, 7, 147, 117],
+      [21, 73, 45, 7, 74, 46],
+      [1, 53, 23, 37, 54, 24],
+      [19, 45, 15, 26, 46, 16],
+
+      // 30
+      [5, 145, 115, 10, 146, 116],
+      [19, 75, 47, 10, 76, 48],
+      [15, 54, 24, 25, 55, 25],
+      [23, 45, 15, 25, 46, 16],
+
+      // 31
+      [13, 145, 115, 3, 146, 116],
+      [2, 74, 46, 29, 75, 47],
+      [42, 54, 24, 1, 55, 25],
+      [23, 45, 15, 28, 46, 16],
+
+      // 32
+      [17, 145, 115],
+      [10, 74, 46, 23, 75, 47],
+      [10, 54, 24, 35, 55, 25],
+      [19, 45, 15, 35, 46, 16],
+
+      // 33
+      [17, 145, 115, 1, 146, 116],
+      [14, 74, 46, 21, 75, 47],
+      [29, 54, 24, 19, 55, 25],
+      [11, 45, 15, 46, 46, 16],
+
+      // 34
+      [13, 145, 115, 6, 146, 116],
+      [14, 74, 46, 23, 75, 47],
+      [44, 54, 24, 7, 55, 25],
+      [59, 46, 16, 1, 47, 17],
+
+      // 35
+      [12, 151, 121, 7, 152, 122],
+      [12, 75, 47, 26, 76, 48],
+      [39, 54, 24, 14, 55, 25],
+      [22, 45, 15, 41, 46, 16],
+
+      // 36
+      [6, 151, 121, 14, 152, 122],
+      [6, 75, 47, 34, 76, 48],
+      [46, 54, 24, 10, 55, 25],
+      [2, 45, 15, 64, 46, 16],
+
+      // 37
+      [17, 152, 122, 4, 153, 123],
+      [29, 74, 46, 14, 75, 47],
+      [49, 54, 24, 10, 55, 25],
+      [24, 45, 15, 46, 46, 16],
+
+      // 38
+      [4, 152, 122, 18, 153, 123],
+      [13, 74, 46, 32, 75, 47],
+      [48, 54, 24, 14, 55, 25],
+      [42, 45, 15, 32, 46, 16],
+
+      // 39
+      [20, 147, 117, 4, 148, 118],
+      [40, 75, 47, 7, 76, 48],
+      [43, 54, 24, 22, 55, 25],
+      [10, 45, 15, 67, 46, 16],
+
+      // 40
+      [19, 148, 118, 6, 149, 119],
+      [18, 75, 47, 31, 76, 48],
+      [34, 54, 24, 34, 55, 25],
+      [20, 45, 15, 61, 46, 16]
+    ];
+
+    var qrRSBlock = function(totalCount, dataCount) {
+      var _this = {};
+      _this.totalCount = totalCount;
+      _this.dataCount = dataCount;
+      return _this;
+    };
+
+    var _this = {};
+
+    var getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
+
+      switch(errorCorrectionLevel) {
+      case QRErrorCorrectionLevel.L :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+      case QRErrorCorrectionLevel.M :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+      case QRErrorCorrectionLevel.Q :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+      case QRErrorCorrectionLevel.H :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+      default :
+        return undefined;
+      }
+    };
+
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+
+      var rsBlock = getRsBlockTable(typeNumber, errorCorrectionLevel);
+
+      if (typeof rsBlock == 'undefined') {
+        throw 'bad rs block @ typeNumber:' + typeNumber +
+            '/errorCorrectionLevel:' + errorCorrectionLevel;
+      }
+
+      var length = rsBlock.length / 3;
+
+      var list = [];
+
+      for (var i = 0; i < length; i += 1) {
+
+        var count = rsBlock[i * 3 + 0];
+        var totalCount = rsBlock[i * 3 + 1];
+        var dataCount = rsBlock[i * 3 + 2];
+
+        for (var j = 0; j < count; j += 1) {
+          list.push(qrRSBlock(totalCount, dataCount) );
+        }
+      }
+
+      return list;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrBitBuffer
+  //---------------------------------------------------------------------
+
+  var qrBitBuffer = function() {
+
+    var _buffer = [];
+    var _length = 0;
+
+    var _this = {};
+
+    _this.getBuffer = function() {
+      return _buffer;
+    };
+
+    _this.getAt = function(index) {
+      var bufIndex = Math.floor(index / 8);
+      return ( (_buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+    };
+
+    _this.put = function(num, length) {
+      for (var i = 0; i < length; i += 1) {
+        _this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+      }
+    };
+
+    _this.getLengthInBits = function() {
+      return _length;
+    };
+
+    _this.putBit = function(bit) {
+
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) {
+        _buffer.push(0);
+      }
+
+      if (bit) {
+        _buffer[bufIndex] |= (0x80 >>> (_length % 8) );
+      }
+
+      _length += 1;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrNumber
+  //---------------------------------------------------------------------
+
+  var qrNumber = function(data) {
+
+    var _mode = QRMode.MODE_NUMBER;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _data;
+
+      var i = 0;
+
+      while (i + 2 < data.length) {
+        buffer.put(strToNum(data.substring(i, i + 3) ), 10);
+        i += 3;
+      }
+
+      if (i < data.length) {
+        if (data.length - i == 1) {
+          buffer.put(strToNum(data.substring(i, i + 1) ), 4);
+        } else if (data.length - i == 2) {
+          buffer.put(strToNum(data.substring(i, i + 2) ), 7);
+        }
+      }
+    };
+
+    var strToNum = function(s) {
+      var num = 0;
+      for (var i = 0; i < s.length; i += 1) {
+        num = num * 10 + chatToNum(s.charAt(i) );
+      }
+      return num;
+    };
+
+    var chatToNum = function(c) {
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      }
+      throw 'illegal char :' + c;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrAlphaNum
+  //---------------------------------------------------------------------
+
+  var qrAlphaNum = function(data) {
+
+    var _mode = QRMode.MODE_ALPHA_NUM;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var s = _data;
+
+      var i = 0;
+
+      while (i + 1 < s.length) {
+        buffer.put(
+          getCode(s.charAt(i) ) * 45 +
+          getCode(s.charAt(i + 1) ), 11);
+        i += 2;
+      }
+
+      if (i < s.length) {
+        buffer.put(getCode(s.charAt(i) ), 6);
+      }
+    };
+
+    var getCode = function(c) {
+
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      } else if ('A' <= c && c <= 'Z') {
+        return c.charCodeAt(0) - 'A'.charCodeAt(0) + 10;
+      } else {
+        switch (c) {
+        case ' ' : return 36;
+        case '$' : return 37;
+        case '%' : return 38;
+        case '*' : return 39;
+        case '+' : return 40;
+        case '-' : return 41;
+        case '.' : return 42;
+        case '/' : return 43;
+        case ':' : return 44;
+        default :
+          throw 'illegal char :' + c;
+        }
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qr8BitByte
+  //---------------------------------------------------------------------
+
+  var qr8BitByte = function(data) {
+
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _data = data;
+    var _bytes = qrcode.stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _bytes.length;
+    };
+
+    _this.write = function(buffer) {
+      for (var i = 0; i < _bytes.length; i += 1) {
+        buffer.put(_bytes[i], 8);
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrKanji
+  //---------------------------------------------------------------------
+
+  var qrKanji = function(data) {
+
+    var _mode = QRMode.MODE_KANJI;
+    var _data = data;
+
+    var stringToBytes = qrcode.stringToBytesFuncs['SJIS'];
+    if (!stringToBytes) {
+      throw 'sjis not supported.';
+    }
+    !function(c, code) {
+      // self test for sjis support.
+      var test = stringToBytes(c);
+      if (test.length != 2 || ( (test[0] << 8) | test[1]) != code) {
+        throw 'sjis not supported.';
+      }
+    }('\u53cb', 0x9746);
+
+    var _bytes = stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return ~~(_bytes.length / 2);
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _bytes;
+
+      var i = 0;
+
+      while (i + 1 < data.length) {
+
+        var c = ( (0xff & data[i]) << 8) | (0xff & data[i + 1]);
+
+        if (0x8140 <= c && c <= 0x9FFC) {
+          c -= 0x8140;
+        } else if (0xE040 <= c && c <= 0xEBBF) {
+          c -= 0xC140;
+        } else {
+          throw 'illegal char at ' + (i + 1) + '/' + c;
+        }
+
+        c = ( (c >>> 8) & 0xff) * 0xC0 + (c & 0xff);
+
+        buffer.put(c, 13);
+
+        i += 2;
+      }
+
+      if (i < data.length) {
+        throw 'illegal char at ' + (i + 1);
+      }
+    };
+
+    return _this;
+  };
+
+  //=====================================================================
+  // GIF Support etc.
+  //
+
+  //---------------------------------------------------------------------
+  // byteArrayOutputStream
+  //---------------------------------------------------------------------
+
+  var byteArrayOutputStream = function() {
+
+    var _bytes = [];
+
+    var _this = {};
+
+    _this.writeByte = function(b) {
+      _bytes.push(b & 0xff);
+    };
+
+    _this.writeShort = function(i) {
+      _this.writeByte(i);
+      _this.writeByte(i >>> 8);
+    };
+
+    _this.writeBytes = function(b, off, len) {
+      off = off || 0;
+      len = len || b.length;
+      for (var i = 0; i < len; i += 1) {
+        _this.writeByte(b[i + off]);
+      }
+    };
+
+    _this.writeString = function(s) {
+      for (var i = 0; i < s.length; i += 1) {
+        _this.writeByte(s.charCodeAt(i) );
+      }
+    };
+
+    _this.toByteArray = function() {
+      return _bytes;
+    };
+
+    _this.toString = function() {
+      var s = '';
+      s += '[';
+      for (var i = 0; i < _bytes.length; i += 1) {
+        if (i > 0) {
+          s += ',';
+        }
+        s += _bytes[i];
+      }
+      s += ']';
+      return s;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64EncodeOutputStream
+  //---------------------------------------------------------------------
+
+  var base64EncodeOutputStream = function() {
+
+    var _buffer = 0;
+    var _buflen = 0;
+    var _length = 0;
+    var _base64 = '';
+
+    var _this = {};
+
+    var writeEncoded = function(b) {
+      _base64 += String.fromCharCode(encode(b & 0x3f) );
+    };
+
+    var encode = function(n) {
+      if (n < 0) {
+        // error.
+      } else if (n < 26) {
+        return 0x41 + n;
+      } else if (n < 52) {
+        return 0x61 + (n - 26);
+      } else if (n < 62) {
+        return 0x30 + (n - 52);
+      } else if (n == 62) {
+        return 0x2b;
+      } else if (n == 63) {
+        return 0x2f;
+      }
+      throw 'n:' + n;
+    };
+
+    _this.writeByte = function(n) {
+
+      _buffer = (_buffer << 8) | (n & 0xff);
+      _buflen += 8;
+      _length += 1;
+
+      while (_buflen >= 6) {
+        writeEncoded(_buffer >>> (_buflen - 6) );
+        _buflen -= 6;
+      }
+    };
+
+    _this.flush = function() {
+
+      if (_buflen > 0) {
+        writeEncoded(_buffer << (6 - _buflen) );
+        _buffer = 0;
+        _buflen = 0;
+      }
+
+      if (_length % 3 != 0) {
+        // padding
+        var padlen = 3 - _length % 3;
+        for (var i = 0; i < padlen; i += 1) {
+          _base64 += '=';
+        }
+      }
+    };
+
+    _this.toString = function() {
+      return _base64;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64DecodeInputStream
+  //---------------------------------------------------------------------
+
+  var base64DecodeInputStream = function(str) {
+
+    var _str = str;
+    var _pos = 0;
+    var _buffer = 0;
+    var _buflen = 0;
+
+    var _this = {};
+
+    _this.read = function() {
+
+      while (_buflen < 8) {
+
+        if (_pos >= _str.length) {
+          if (_buflen == 0) {
+            return -1;
+          }
+          throw 'unexpected end of file./' + _buflen;
+        }
+
+        var c = _str.charAt(_pos);
+        _pos += 1;
+
+        if (c == '=') {
+          _buflen = 0;
+          return -1;
+        } else if (c.match(/^\s$/) ) {
+          // ignore if whitespace.
+          continue;
+        }
+
+        _buffer = (_buffer << 6) | decode(c.charCodeAt(0) );
+        _buflen += 6;
+      }
+
+      var n = (_buffer >>> (_buflen - 8) ) & 0xff;
+      _buflen -= 8;
+      return n;
+    };
+
+    var decode = function(c) {
+      if (0x41 <= c && c <= 0x5a) {
+        return c - 0x41;
+      } else if (0x61 <= c && c <= 0x7a) {
+        return c - 0x61 + 26;
+      } else if (0x30 <= c && c <= 0x39) {
+        return c - 0x30 + 52;
+      } else if (c == 0x2b) {
+        return 62;
+      } else if (c == 0x2f) {
+        return 63;
+      } else {
+        throw 'c:' + c;
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // gifImage (B/W)
+  //---------------------------------------------------------------------
+
+  var gifImage = function(width, height) {
+
+    var _width = width;
+    var _height = height;
+    var _data = new Array(width * height);
+
+    var _this = {};
+
+    _this.setPixel = function(x, y, pixel) {
+      _data[y * _width + x] = pixel;
+    };
+
+    _this.write = function(out) {
+
+      //---------------------------------
+      // GIF Signature
+
+      out.writeString('GIF87a');
+
+      //---------------------------------
+      // Screen Descriptor
+
+      out.writeShort(_width);
+      out.writeShort(_height);
+
+      out.writeByte(0x80); // 2bit
+      out.writeByte(0);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Global Color Map
+
+      // black
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+
+      // white
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+
+      //---------------------------------
+      // Image Descriptor
+
+      out.writeString(',');
+      out.writeShort(0);
+      out.writeShort(0);
+      out.writeShort(_width);
+      out.writeShort(_height);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Local Color Map
+
+      //---------------------------------
+      // Raster Data
+
+      var lzwMinCodeSize = 2;
+      var raster = getLZWRaster(lzwMinCodeSize);
+
+      out.writeByte(lzwMinCodeSize);
+
+      var offset = 0;
+
+      while (raster.length - offset > 255) {
+        out.writeByte(255);
+        out.writeBytes(raster, offset, 255);
+        offset += 255;
+      }
+
+      out.writeByte(raster.length - offset);
+      out.writeBytes(raster, offset, raster.length - offset);
+      out.writeByte(0x00);
+
+      //---------------------------------
+      // GIF Terminator
+      out.writeString(';');
+    };
+
+    var bitOutputStream = function(out) {
+
+      var _out = out;
+      var _bitLength = 0;
+      var _bitBuffer = 0;
+
+      var _this = {};
+
+      _this.write = function(data, length) {
+
+        if ( (data >>> length) != 0) {
+          throw 'length over';
+        }
+
+        while (_bitLength + length >= 8) {
+          _out.writeByte(0xff & ( (data << _bitLength) | _bitBuffer) );
+          length -= (8 - _bitLength);
+          data >>>= (8 - _bitLength);
+          _bitBuffer = 0;
+          _bitLength = 0;
+        }
+
+        _bitBuffer = (data << _bitLength) | _bitBuffer;
+        _bitLength = _bitLength + length;
+      };
+
+      _this.flush = function() {
+        if (_bitLength > 0) {
+          _out.writeByte(_bitBuffer);
+        }
+      };
+
+      return _this;
+    };
+
+    var getLZWRaster = function(lzwMinCodeSize) {
+
+      var clearCode = 1 << lzwMinCodeSize;
+      var endCode = (1 << lzwMinCodeSize) + 1;
+      var bitLength = lzwMinCodeSize + 1;
+
+      // Setup LZWTable
+      var table = lzwTable();
+
+      for (var i = 0; i < clearCode; i += 1) {
+        table.add(String.fromCharCode(i) );
+      }
+      table.add(String.fromCharCode(clearCode) );
+      table.add(String.fromCharCode(endCode) );
+
+      var byteOut = byteArrayOutputStream();
+      var bitOut = bitOutputStream(byteOut);
+
+      // clear code
+      bitOut.write(clearCode, bitLength);
+
+      var dataIndex = 0;
+
+      var s = String.fromCharCode(_data[dataIndex]);
+      dataIndex += 1;
+
+      while (dataIndex < _data.length) {
+
+        var c = String.fromCharCode(_data[dataIndex]);
+        dataIndex += 1;
+
+        if (table.contains(s + c) ) {
+
+          s = s + c;
+
+        } else {
+
+          bitOut.write(table.indexOf(s), bitLength);
+
+          if (table.size() < 0xfff) {
+
+            if (table.size() == (1 << bitLength) ) {
+              bitLength += 1;
+            }
+
+            table.add(s + c);
+          }
+
+          s = c;
+        }
+      }
+
+      bitOut.write(table.indexOf(s), bitLength);
+
+      // end code
+      bitOut.write(endCode, bitLength);
+
+      bitOut.flush();
+
+      return byteOut.toByteArray();
+    };
+
+    var lzwTable = function() {
+
+      var _map = {};
+      var _size = 0;
+
+      var _this = {};
+
+      _this.add = function(key) {
+        if (_this.contains(key) ) {
+          throw 'dup key:' + key;
+        }
+        _map[key] = _size;
+        _size += 1;
+      };
+
+      _this.size = function() {
+        return _size;
+      };
+
+      _this.indexOf = function(key) {
+        return _map[key];
+      };
+
+      _this.contains = function(key) {
+        return typeof _map[key] != 'undefined';
+      };
+
+      return _this;
+    };
+
+    return _this;
+  };
+
+  var createDataURL = function(width, height, getPixel) {
+    var gif = gifImage(width, height);
+    for (var y = 0; y < height; y += 1) {
+      for (var x = 0; x < width; x += 1) {
+        gif.setPixel(x, y, getPixel(x, y) );
+      }
+    }
+
+    var b = byteArrayOutputStream();
+    gif.write(b);
+
+    var base64 = base64EncodeOutputStream();
+    var bytes = b.toByteArray();
+    for (var i = 0; i < bytes.length; i += 1) {
+      base64.writeByte(bytes[i]);
+    }
+    base64.flush();
+
+    return 'data:image/gif;base64,' + base64;
+  };
+
+  //---------------------------------------------------------------------
+  // returns qrcode function.
+
+  return qrcode;
+}();
+
+// multibyte support
+!function() {
+
+  qrcode.stringToBytesFuncs['UTF-8'] = function(s) {
+    // http://stackoverflow.com/questions/18729405/how-to-convert-utf8-string-to-byte-array
+    function toUTF8Array(str) {
+      var utf8 = [];
+      for (var i=0; i < str.length; i++) {
+        var charcode = str.charCodeAt(i);
+        if (charcode < 0x80) utf8.push(charcode);
+        else if (charcode < 0x800) {
+          utf8.push(0xc0 | (charcode >> 6),
+              0x80 | (charcode & 0x3f));
+        }
+        else if (charcode < 0xd800 || charcode >= 0xe000) {
+          utf8.push(0xe0 | (charcode >> 12),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+        // surrogate pair
+        else {
+          i++;
+          // UTF-16 encodes 0x10000-0x10FFFF by
+          // subtracting 0x10000 and splitting the
+          // 20 bits of 0x0-0xFFFFF into two halves
+          charcode = 0x10000 + (((charcode & 0x3ff)<<10)
+            | (str.charCodeAt(i) & 0x3ff));
+          utf8.push(0xf0 | (charcode >>18),
+              0x80 | ((charcode>>12) & 0x3f),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+      }
+      return utf8;
+    }
+    return toUTF8Array(s);
+  };
+
+}();
+
+
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), VUE = $("vue");
+function el(nom, attrs, ...enfants) {
+  const e = document.createElement(nom);
+  for (const k in attrs || {}) {
+    const v = attrs[k];
+    if (k === "clic") e.addEventListener("click", v);
+    else if (k === "svg") e.innerHTML = v;                 // dessins fabriqués par ce programme uniquement
+    else if (v == null) continue;
+    else if (k.startsWith("aria-")) e.setAttribute(k, String(v));
+    else if (v === true) e.setAttribute(k, "");
+    else if (v !== false) e.setAttribute(k, v);
+  }
+  e.append(...enfants.flat(2).filter(x => x != null && x !== false));
+  return e;
+}
+const nb = (x, n = 0) => x == null ? "–" : (Math.abs(x) < .5 / 10 ** n ? 0 : x).toLocaleString("fr-FR", { minimumFractionDigits: n, maximumFractionDigits: n });
+const JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+let E = null, RECETTES = [], CATALOGUE = {}, METEO = null, erreurMeteo = null;
+let vue = "meteo", sousVue = "jour", jourChoisi = 0, carte = "pression", courbeTendance = "max", nettoyages = [];
+const lieu = () => E.lieux[E.lieu] || E.lieux[0];
+const fmt = (t, o) => new Date(t).toLocaleString("fr-FR", { timeZone: lieu().tz || undefined, ...o });
+const hh = t => Number(fmt(t, { hour: "2-digit" }).replace(/\D/g, "")) + " h";
+const hm = t => fmt(t, { hour: "2-digit", minute: "2-digit" });
+const jourCourt = t => fmt(t, { weekday: "short", day: "numeric" });
+const majuscule = s => s.charAt(0).toUpperCase() + s.slice(1);
+function dire(texte) { $("message").textContent = texte; $("message").hidden = false; clearTimeout(dire.t); dire.t = setTimeout(() => { $("message").hidden = true; }, 3500); }
+
+// ---------- échanges avec Node-RED ----------
+const AUTONOME = true;
+// ---------- version sans serveur : les mêmes calculs que Node-RED, dans le téléphone ----------
+const RANGE = "ecran-maison:", MODELES_PREV = "ecmwf_ifs025,ecmwf_aifs025_single,gfs_seamless,ncep_aigfs025,icon_seamless,meteoswiss_icon_seamless,meteofrance_seamless,ukmo_seamless,gem_seamless,jma_seamless,cma_grapes_global", LIVRE = {
+ "aide": "Quantites PAR PERSONNE. Unites : g, ml ou piece. Garde un id different par recette.",
+ "recettes": [
+  {"id": "pates-bolo", "nom": "Pâtes bolognaise", "minutes": 30, "ingredients": [{"nom": "Pâtes", "quantite": 100, "unite": "g", "rayon": "Épicerie"}, {"nom": "Bœuf haché", "quantite": 100, "unite": "g", "rayon": "Boucherie et poisson"}, {"nom": "Sauce tomate", "quantite": 120, "unite": "g", "rayon": "Épicerie"}, {"nom": "Oignon", "quantite": 0.5, "unite": "piece", "rayon": "Fruits et légumes"}, {"nom": "Emmental râpé", "quantite": 20, "unite": "g", "rayon": "Frais"}]},
+  {"id": "carbonara", "nom": "Pâtes carbonara", "minutes": 20, "ingredients": [{"nom": "Pâtes", "quantite": 100, "unite": "g", "rayon": "Épicerie"}, {"nom": "Lardons", "quantite": 60, "unite": "g", "rayon": "Frais"}, {"nom": "Œufs", "quantite": 1, "unite": "piece", "rayon": "Frais"}, {"nom": "Parmesan", "quantite": 25, "unite": "g", "rayon": "Frais"}]},
+  {"id": "quiche", "nom": "Quiche lorraine et salade", "minutes": 50, "ingredients": [{"nom": "Pâte brisée", "quantite": 0.25, "unite": "piece", "rayon": "Frais"}, {"nom": "Lardons", "quantite": 50, "unite": "g", "rayon": "Frais"}, {"nom": "Œufs", "quantite": 0.75, "unite": "piece", "rayon": "Frais"}, {"nom": "Crème fraîche", "quantite": 50, "unite": "g", "rayon": "Frais"}, {"nom": "Salade verte", "quantite": 0.25, "unite": "piece", "rayon": "Fruits et légumes"}]},
+  {"id": "poulet-riz", "nom": "Poulet rôti, riz et haricots verts", "minutes": 70, "ingredients": [{"nom": "Cuisse de poulet", "quantite": 1, "unite": "piece", "rayon": "Boucherie et poisson"}, {"nom": "Riz", "quantite": 70, "unite": "g", "rayon": "Épicerie"}, {"nom": "Haricots verts", "quantite": 150, "unite": "g", "rayon": "Surgelés"}]},
+  {"id": "curry", "nom": "Curry de poulet coco", "minutes": 35, "ingredients": [{"nom": "Blanc de poulet", "quantite": 130, "unite": "g", "rayon": "Boucherie et poisson"}, {"nom": "Lait de coco", "quantite": 100, "unite": "ml", "rayon": "Épicerie"}, {"nom": "Riz", "quantite": 70, "unite": "g", "rayon": "Épicerie"}, {"nom": "Oignon", "quantite": 0.5, "unite": "piece", "rayon": "Fruits et légumes"}, {"nom": "Pâte de curry", "quantite": 10, "unite": "g", "rayon": "Épicerie"}]},
+  {"id": "chili", "nom": "Chili con carne", "minutes": 50, "ingredients": [{"nom": "Bœuf haché", "quantite": 100, "unite": "g", "rayon": "Boucherie et poisson"}, {"nom": "Haricots rouges", "quantite": 120, "unite": "g", "rayon": "Épicerie"}, {"nom": "Tomates pelées", "quantite": 120, "unite": "g", "rayon": "Épicerie"}, {"nom": "Riz", "quantite": 60, "unite": "g", "rayon": "Épicerie"}, {"nom": "Oignon", "quantite": 0.5, "unite": "piece", "rayon": "Fruits et légumes"}]},
+  {"id": "saumon", "nom": "Saumon, brocoli et pommes de terre", "minutes": 35, "ingredients": [{"nom": "Pavé de saumon", "quantite": 1, "unite": "piece", "rayon": "Boucherie et poisson"}, {"nom": "Brocoli", "quantite": 200, "unite": "g", "rayon": "Fruits et légumes"}, {"nom": "Pommes de terre", "quantite": 200, "unite": "g", "rayon": "Fruits et légumes"}, {"nom": "Citron", "quantite": 0.25, "unite": "piece", "rayon": "Fruits et légumes"}]},
+  {"id": "poisson-pane", "nom": "Poisson pané et purée", "minutes": 30, "ingredients": [{"nom": "Poisson pané", "quantite": 2, "unite": "piece", "rayon": "Surgelés"}, {"nom": "Pommes de terre", "quantite": 250, "unite": "g", "rayon": "Fruits et légumes"}, {"nom": "Lait", "quantite": 50, "unite": "ml", "rayon": "Frais"}, {"nom": "Beurre", "quantite": 10, "unite": "g", "rayon": "Frais"}]},
+  {"id": "omelette", "nom": "Omelette aux champignons", "minutes": 20, "ingredients": [{"nom": "Œufs", "quantite": 2.5, "unite": "piece", "rayon": "Frais"}, {"nom": "Champignons", "quantite": 100, "unite": "g", "rayon": "Fruits et légumes"}, {"nom": "Beurre", "quantite": 10, "unite": "g", "rayon": "Frais"}, {"nom": "Salade verte", "quantite": 0.25, "unite": "piece", "rayon": "Fruits et légumes"}]},
+  {"id": "soupe", "nom": "Soupe de légumes et tartines", "minutes": 40, "ingredients": [{"nom": "Carottes", "quantite": 100, "unite": "g", "rayon": "Fruits et légumes"}, {"nom": "Poireau", "quantite": 0.5, "unite": "piece", "rayon": "Fruits et légumes"}, {"nom": "Pommes de terre", "quantite": 120, "unite": "g", "rayon": "Fruits et légumes"}, {"nom": "Pain", "quantite": 80, "unite": "g", "rayon": "Épicerie"}, {"nom": "Fromage à tartiner", "quantite": 30, "unite": "g", "rayon": "Frais"}]},
+  {"id": "lentilles", "nom": "Lentilles saucisses", "minutes": 45, "ingredients": [{"nom": "Lentilles", "quantite": 70, "unite": "g", "rayon": "Épicerie"}, {"nom": "Saucisse de Toulouse", "quantite": 1, "unite": "piece", "rayon": "Boucherie et poisson"}, {"nom": "Carottes", "quantite": 80, "unite": "g", "rayon": "Fruits et légumes"}, {"nom": "Oignon", "quantite": 0.5, "unite": "piece", "rayon": "Fruits et légumes"}]},
+  {"id": "tartiflette", "nom": "Tartiflette", "minutes": 70, "ingredients": [{"nom": "Pommes de terre", "quantite": 250, "unite": "g", "rayon": "Fruits et légumes"}, {"nom": "Reblochon", "quantite": 0.25, "unite": "piece", "rayon": "Frais"}, {"nom": "Lardons", "quantite": 50, "unite": "g", "rayon": "Frais"}, {"nom": "Oignon", "quantite": 0.5, "unite": "piece", "rayon": "Fruits et légumes"}, {"nom": "Crème fraîche", "quantite": 30, "unite": "g", "rayon": "Frais"}]},
+  {"id": "gratin", "nom": "Gratin de courgettes et jambon", "minutes": 50, "ingredients": [{"nom": "Courgettes", "quantite": 250, "unite": "g", "rayon": "Fruits et légumes"}, {"nom": "Jambon blanc", "quantite": 1, "unite": "piece", "rayon": "Frais"}, {"nom": "Crème fraîche", "quantite": 40, "unite": "g", "rayon": "Frais"}, {"nom": "Emmental râpé", "quantite": 30, "unite": "g", "rayon": "Frais"}]},
+  {"id": "pizza", "nom": "Pizza maison", "minutes": 40, "ingredients": [{"nom": "Pâte à pizza", "quantite": 0.5, "unite": "piece", "rayon": "Frais"}, {"nom": "Sauce tomate", "quantite": 60, "unite": "g", "rayon": "Épicerie"}, {"nom": "Mozzarella", "quantite": 0.5, "unite": "piece", "rayon": "Frais"}, {"nom": "Jambon blanc", "quantite": 0.5, "unite": "piece", "rayon": "Frais"}, {"nom": "Champignons", "quantite": 50, "unite": "g", "rayon": "Fruits et légumes"}]},
+  {"id": "croque", "nom": "Croque-monsieur et salade", "minutes": 20, "ingredients": [{"nom": "Pain de mie", "quantite": 4, "unite": "piece", "rayon": "Épicerie"}, {"nom": "Jambon blanc", "quantite": 1, "unite": "piece", "rayon": "Frais"}, {"nom": "Emmental râpé", "quantite": 40, "unite": "g", "rayon": "Frais"}, {"nom": "Salade verte", "quantite": 0.25, "unite": "piece", "rayon": "Fruits et légumes"}]},
+  {"id": "salade-cesar", "nom": "Salade César", "minutes": 25, "ingredients": [{"nom": "Salade verte", "quantite": 0.5, "unite": "piece", "rayon": "Fruits et légumes"}, {"nom": "Blanc de poulet", "quantite": 100, "unite": "g", "rayon": "Boucherie et poisson"}, {"nom": "Parmesan", "quantite": 15, "unite": "g", "rayon": "Frais"}, {"nom": "Croûtons", "quantite": 20, "unite": "g", "rayon": "Épicerie"}]},
+  {"id": "couscous", "nom": "Couscous de légumes", "minutes": 60, "ingredients": [{"nom": "Semoule", "quantite": 80, "unite": "g", "rayon": "Épicerie"}, {"nom": "Pois chiches", "quantite": 80, "unite": "g", "rayon": "Épicerie"}, {"nom": "Courgettes", "quantite": 120, "unite": "g", "rayon": "Fruits et légumes"}, {"nom": "Carottes", "quantite": 100, "unite": "g", "rayon": "Fruits et légumes"}, {"nom": "Tomates pelées", "quantite": 80, "unite": "g", "rayon": "Épicerie"}]},
+  {"id": "wok", "nom": "Wok de nouilles aux légumes", "minutes": 25, "ingredients": [{"nom": "Nouilles", "quantite": 80, "unite": "g", "rayon": "Épicerie"}, {"nom": "Poêlée de légumes", "quantite": 180, "unite": "g", "rayon": "Surgelés"}, {"nom": "Sauce soja", "quantite": 15, "unite": "ml", "rayon": "Épicerie"}, {"nom": "Œufs", "quantite": 1, "unite": "piece", "rayon": "Frais"}]},
+  {"id": "risotto", "nom": "Risotto aux champignons", "minutes": 40, "ingredients": [{"nom": "Riz arborio", "quantite": 80, "unite": "g", "rayon": "Épicerie"}, {"nom": "Champignons", "quantite": 120, "unite": "g", "rayon": "Fruits et légumes"}, {"nom": "Oignon", "quantite": 0.5, "unite": "piece", "rayon": "Fruits et légumes"}, {"nom": "Parmesan", "quantite": 25, "unite": "g", "rayon": "Frais"}]},
+  {"id": "crepes", "nom": "Galettes complètes", "minutes": 30, "ingredients": [{"nom": "Galettes de sarrasin", "quantite": 2, "unite": "piece", "rayon": "Frais"}, {"nom": "Jambon blanc", "quantite": 1, "unite": "piece", "rayon": "Frais"}, {"nom": "Œufs", "quantite": 1, "unite": "piece", "rayon": "Frais"}, {"nom": "Emmental râpé", "quantite": 40, "unite": "g", "rayon": "Frais"}]}
+ ],
+ "catalogue": {"Petit-déjeuner": ["Lait", "Café", "Thé", "Céréales", "Confiture", "Beurre", "Jus d'orange", "Pain"], "Frais": ["Yaourts", "Fromage", "Œufs", "Jambon blanc", "Crème fraîche"], "Fruits et légumes": ["Pommes", "Bananes", "Clémentines", "Tomates", "Salade verte", "Pommes de terre", "Oignon", "Ail"], "Épicerie": ["Huile d'olive", "Sel", "Sucre", "Farine", "Chocolat", "Biscuits", "Eau"], "Maison": ["Papier toilette", "Essuie-tout", "Liquide vaisselle", "Lessive", "Sacs poubelle", "Savon", "Dentifrice"]}
+}
+;
+const memoire = {}, fluxLocal = {
+  get: k => { if (!(k in memoire)) { try { memoire[k] = JSON.parse(localStorage.getItem(RANGE + "flux-" + k)) ?? undefined; } catch { memoire[k] = undefined; } } return memoire[k]; },
+  set: (k, v) => { memoire[k] = v; try { localStorage.setItem(RANGE + "flux-" + k, JSON.stringify(v)); } catch { /* plus de place : on garde en mémoire */ } }
+};
+const nomFichier = c => c.split("/").pop(), fsLocal = {
+  readFileSync: c => { const n = nomFichier(c); if (n === "recettes.json") return JSON.stringify(LIVRE); const v = localStorage.getItem(RANGE + n); if (v === null) throw new Error("absent"); return v; },
+  writeFileSync: (c, v) => localStorage.setItem(RANGE + nomFichier(c), v),
+  renameSync: (a, b) => { localStorage.setItem(RANGE + nomFichier(b), localStorage.getItem(RANGE + nomFichier(a))); localStorage.removeItem(RANGE + nomFichier(a)); }
+};
+const envLocal = { get: k => k === "MODELES" ? MODELES_PREV : "local" }, noeudLocal = { warn() {}, error() {}, status() {} };
+const FONCTIONS = {"demande": function (msg, node, flow, env, fs) {
+// Prépare la liste des informations à demander. Réponse gardée 15 minutes par lieu.
+const DOSSIER = env.get("DOSSIER");
+const q = msg.req.query, lat = Number(q.lat), lon = Number(q.lon);
+msg.headers = {};
+if (q.lat === undefined || q.lon === undefined || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) {
+    msg.statusCode = 400; msg.payload = { erreur: "lieu invalide" }; return [null, msg];
+}
+msg.cle = lat.toFixed(2) + "," + lon.toFixed(2);
+msg.dep = String(q.dep || "").slice(0, 60);
+const garde = (flow.get("meteo") || {})[msg.cle];
+if (garde && Date.now() - garde.calcule < 15 * 60000) { msg.statusCode = 200; msg.payload = garde; return [null, msg]; }
+
+const ou = "latitude=" + lat.toFixed(4) + "&longitude=" + lon.toFixed(4) + "&timezone=auto";
+const prev = "https://api.open-meteo.com/v1/forecast?" + ou + "&timeformat=unixtime&forecast_days=7";
+msg.recu = {};
+msg.aFaire = [
+    ["base", prev + "&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,precipitation_probability,rain,showers,snowfall,snow_depth,weather_code,pressure_msl,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_gusts_10m,cape,freezing_level_height,is_day"
+        + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,sunrise,sunset,uv_index_max"],
+    ["modeles", prev + "&daily=temperature_2m_max,precipitation_sum&models=" + env.get("MODELES")],
+    ["ensemble", "https://ensemble-api.open-meteo.com/v1/ensemble?" + ou + "&timeformat=unixtime&forecast_days=15&models=ecmwf_ifs025&hourly=temperature_850hPa&daily=temperature_2m_max,precipitation_sum"],
+    ["air", "https://air-quality-api.open-meteo.com/v1/air-quality?" + ou + "&timeformat=unixtime&forecast_days=2&hourly=european_aqi,pm2_5,ozone,nitrogen_dioxide,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen"]
+];
+// La vigilance couvre toute la France : une seule lecture toutes les 10 minutes, quel que soit le lieu
+const v = flow.get("vigilance");
+if (msg.dep && !(v && Date.now() - v.lu < 10 * 60000)) msg.aFaire.push(["vigilance", "https://feeds.meteoalarm.org/api/v1/warnings/feeds-france"]);
+// Les normales 1991-2020 ne changent pas : calculées une fois par lieu, puis gardées dans normales.json
+let normales = {};
+try { normales = JSON.parse(fs.readFileSync(DOSSIER + "/normales.json", "utf8")); } catch (e) { /* premier lancement */ }
+msg.normales = normales[msg.cle] || null;
+if (!msg.normales) msg.aFaire.push(["archive", "https://archive-api.open-meteo.com/v1/archive?" + ou + "&start_date=1991-01-01&end_date=2020-12-31&daily=temperature_2m_max,temperature_2m_min"]);
+return [msg, null];
+},
+"boucle": function (msg, node, flow, env, fs) {
+// Pose les questions une par une : range la réponse reçue, puis envoie la suivante.
+// Sortie 1 : demande suivante. Sortie 2 : tout est reçu.
+if (msg.enCours) msg.recu[msg.enCours] = msg.statusCode === 200 && msg.payload && typeof msg.payload === "object" ? msg.payload : null;
+const suivante = msg.aFaire.shift();
+msg.headers = {}; msg.payload = null;
+if (!suivante) { delete msg.enCours; delete msg.url; return [null, msg]; }
+msg.enCours = suivante[0]; msg.url = suivante[1];
+return [msg, null];
+},
+"calcul": function (msg, node, flow, env, fs) {
+// Transforme les réponses d'Open-Meteo en un résumé que l'écran n'a plus qu'à afficher
+const DOSSIER = env.get("DOSSIER");
+const recu = msg.recu, base = recu.base;
+if (!base || !base.hourly) {      // sans la prévision principale, on ressort la dernière connue
+    const ancien = (flow.get("meteo") || {})[msg.cle];
+    msg.statusCode = ancien ? 200 : 502; msg.headers = {};
+    msg.payload = ancien ? Object.assign({}, ancien, { ancien: true }) : { erreur: "Open-Meteo ne répond pas" };
+    return msg;
+}
+const H = base.hourly, J = base.daily, M = recu.modeles ? recu.modeles.daily : null;
+const NOMS = { ecmwf_ifs025: "ECMWF", ecmwf_aifs025_single: "ECMWF IA", gfs_seamless: "GFS", ncep_aigfs025: "GFS IA", icon_seamless: "ICON",
+    meteoswiss_icon_seamless: "MétéoSuisse", meteofrance_seamless: "Météo-France", ukmo_seamless: "Met Office", gem_seamless: "GEM", jma_seamless: "JMA", cma_grapes_global: "CMA" };
+const arr = (x, n = 0) => x == null ? null : Math.round(x * 10 ** n) / 10 ** n;
+
+function typePluie(i) {
+    const c = H.weather_code[i], neige = H.snowfall[i] > 0, pluie = (H.rain[i] || 0) + (H.showers[i] || 0) > 0;
+    if ([56, 57, 66, 67].includes(c)) return "verglaçante";
+    if (neige && pluie) return "pluie et neige";
+    if (neige || [71, 73, 75, 77, 85, 86].includes(c)) return "neige";
+    if ([96, 99].includes(c)) return "grêle possible";
+    return pluie || H.precipitation[i] > 0 ? "pluie" : "";
+}
+const heures = H.time.map((t, i) => ({
+    t: t * 1000, temp: arr(H.temperature_2m[i], 1), hum: arr(H.relative_humidity_2m[i]), rosee: arr(H.dew_point_2m[i], 1),
+    pluie: arr(H.precipitation[i], 1), proba: arr(H.precipitation_probability[i]), type: typePluie(i), code: H.weather_code[i],
+    bas: arr(H.cloud_cover_low[i]), moyen: arr(H.cloud_cover_mid[i]), haut: arr(H.cloud_cover_high[i]), visi: arr(H.visibility[i]),
+    vent: arr(H.wind_speed_10m[i]), rafales: arr(H.wind_gusts_10m[i]), cape: arr(H.cape[i]), iso0: arr(H.freezing_level_height[i], -1), pression: arr(H.pressure_msl[i]), sol: arr((H.snow_depth[i] || 0) * 100), jour: H.is_day[i] === 1
+}));
+
+// ---- Accord entre modèles : chaque jour, quelle part des modèles dit la même chose ?
+const mediane = l => { const s = l.slice().sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const modeles = M ? Object.keys(NOMS).filter(k => M["precipitation_sum_" + k]) : [];
+const fiabilite = J.time.map((t, j) => {
+    const lignes = modeles.map(k => ({ nom: NOMS[k], pluie: M["precipitation_sum_" + k][j], max: M["temperature_2m_max_" + k][j] }))
+        .filter(l => l.pluie != null && l.max != null);
+    const n = lignes.length;
+    if (n < 3) return { t: t * 1000, n: n, lignes: lignes, accord: null };
+    const pluvieux = lignes.filter(l => l.pluie >= 1).length, humide = pluvieux * 2 > n, med = mediane(lignes.map(l => l.max));
+    const dAccordPluie = humide ? pluvieux : n - pluvieux, dAccordTemp = lignes.filter(l => Math.abs(l.max - med) <= 2).length;
+    return { t: t * 1000, n: n, lignes: lignes.map(l => ({ nom: l.nom, pluie: arr(l.pluie, 1), max: arr(l.max, 1) })), humide: humide, mediane: arr(med, 1),
+        accordPluie: arr(100 * dAccordPluie / n), accordTemp: arr(100 * dAccordTemp / n), accord: arr(100 * Math.min(dAccordPluie, dAccordTemp) / n) };
+});
+
+const jours = J.time.map((t, j) => ({ t: t * 1000, code: J.weather_code[j], min: arr(J.temperature_2m_min[j], 1), max: arr(J.temperature_2m_max[j], 1),
+    pluie: arr(J.precipitation_sum[j], 1), lever: J.sunrise[j] * 1000, coucher: J.sunset[j] * 1000, uv: arr(J.uv_index_max[j], 1), accord: fiabilite[j].accord }));
+
+// ---- La nuit qui vient (ou celle en cours) : ciel, gel, brouillard
+const maintenant = Date.now();
+const lever = jours.map(j => j.lever).find(x => x > maintenant);
+const coucher = jours.map(j => j.coucher).filter(x => x < lever).pop() || 0;
+const h = heures.filter(x => x.t >= Math.max(coucher, maintenant - 3600000) && x.t < lever).map(x => Object.assign({}, x, {
+    clair: x.bas <= 10 && x.moyen <= 10 && x.haut <= 10,
+    brouillard: [45, 48].includes(x.code) || (x.visi != null && x.visi < 1000),
+    risqueBrouillard: x.hum >= 95 && x.temp - x.rosee <= 1 && x.vent < 8
+}));
+let meilleur = [], courant = [];
+for (const x of h) { courant = x.clair ? courant.concat(x) : []; if (courant.length > meilleur.length) meilleur = courant; }
+const tmin = h.length ? Math.min(...h.map(x => x.temp)) : null;
+const nuit = {
+    debut: coucher || null, fin: lever, heures: h, min: tmin,
+    clair: !h.length ? "inconnu" : meilleur.length === h.length ? "toute" : meilleur.length ? "partie" : "non",
+    clairDe: meilleur.length ? meilleur[0].t : null, clairA: meilleur.length ? meilleur[meilleur.length - 1].t + 3600000 : null,
+    gel: tmin == null ? "inconnu" : tmin <= 0 ? "oui" : tmin <= 3 ? "sol" : "non",     // "sol" : l'air reste positif, l'herbe et les pare-brise peuvent geler
+    brouillard: h.some(x => x.brouillard) ? "oui" : h.some(x => x.risqueBrouillard) ? "possible" : "non"
+};
+
+// ---- Tendance à 14 jours : les 51 scénarios du modèle européen
+const quantile = (l, p) => { const s = l.filter(x => x != null).sort((a, b) => a - b); if (!s.length) return null; const k = (s.length - 1) * p, b = Math.floor(k); return arr(s[b] + (s[Math.min(b + 1, s.length - 1)] - s[b]) * (k - b), 1); };
+const bande = l => ({ p10: quantile(l, .1), p50: quantile(l, .5), p90: quantile(l, .9) });
+let tendance = null;
+const ens = recu.ensemble;
+if (ens && ens.daily && ens.hourly) {
+    const membres = (o, nom) => Object.keys(o).filter(k => k === nom || k.startsWith(nom + "_member"));
+    const tm = membres(ens.daily, "temperature_2m_max"), pm = membres(ens.daily, "precipitation_sum"), am = membres(ens.hourly, "temperature_850hPa");
+    tendance = {
+        scenarios: tm.length,
+        jours: ens.daily.time.slice(0, 14).map((t, j) => {
+            const p = pm.map(k => ens.daily[k][j]).filter(x => x != null);
+            return Object.assign({ t: t * 1000, pluie: p.length ? arr(100 * p.filter(x => x >= 1).length / p.length) : null }, bande(tm.map(k => ens.daily[k][j])));
+        }).filter(x => x.p50 != null),
+        t850: ens.hourly.time.map((t, j) => [t, j]).filter(([, j]) => j % 12 === 0 && j < 14 * 24)
+            .map(([t, j]) => Object.assign({ t: t * 1000 }, bande(am.map(k => ens.hourly[k][j])))).filter(x => x.p50 != null)
+    };
+}
+
+// ---- Normales de saison : moyenne 1991-2020 autour de chaque date (7 jours avant et après)
+let normales = msg.normales;
+if (!normales && recu.archive && recu.archive.daily) {
+    const a = recu.archive.daily, somme = Array.from({ length: 366 }, () => [0, 0, 0]);
+    const rang = (mois, jour) => Math.round((Date.UTC(2020, mois - 1, jour) - Date.UTC(2020, 0, 1)) / 86400000);
+    a.time.forEach((d, k) => { const x = a.temperature_2m_max[k], y = a.temperature_2m_min[k]; if (x == null || y == null) return; const s = somme[rang(Number(d.slice(5, 7)), Number(d.slice(8)))]; s[0] += x; s[1] += y; s[2]++; });
+    normales = somme.map((_, k) => { let x = 0, y = 0, n = 0; for (let o = -7; o <= 7; o++) { const s = somme[(k + o + 366) % 366]; x += s[0]; y += s[1]; n += s[2]; } return n ? [arr(x / n, 1), arr(y / n, 1)] : null; });
+    try {
+        let tout = {}; try { tout = JSON.parse(fs.readFileSync(DOSSIER + "/normales.json", "utf8")); } catch (e) { /* pas encore de fichier */ }
+        tout[msg.cle] = normales; fs.writeFileSync(DOSSIER + "/normales.json", JSON.stringify(tout));
+    } catch (e) { node.warn("Normales non enregistrées : " + e.message); }
+}
+if (normales) jours.forEach(j => {
+    const [m, d] = new Date(j.t + 43200000).toLocaleDateString("en-US", { timeZone: base.timezone, month: "numeric", day: "numeric" }).split("/").map(Number);
+    const n = normales[Math.round((Date.UTC(2020, m - 1, d) - Date.UTC(2020, 0, 1)) / 86400000)];
+    if (n) { j.normMax = n[0]; j.normMin = n[1]; }
+});
+
+// ---- Vigilance Météo-France (diffusée par MeteoAlarm) : seulement ce qui est en cours ou à venir, à partir du jaune
+if (recu.vigilance && Array.isArray(recu.vigilance.warnings)) {
+    const alertes = [];
+    for (const { alert } of recu.vigilance.warnings) for (const f of (alert && alert.info) || []) {
+        if (!String(f.language).startsWith("fr")) continue;
+        const p = Object.fromEntries((f.parameter || []).map(x => [x.valueName, x.value]));
+        const niveau = Number(String(p.awareness_level || "").split(";")[0]);
+        if (!(niveau >= 2)) continue;
+        for (const zone of f.area || []) alertes.push({ dep: zone.areaDesc, niveau: niveau, quoi: String(f.event || "").replace(/^Vigilance \S+\s*/i, "").replace(/-/g, " "), debut: Date.parse(f.onset || f.effective), fin: Date.parse(f.expires) });
+    }
+    flow.set("vigilance", { lu: maintenant, alertes: alertes });
+}
+const simple = x => String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]+/g, " ").trim()
+    .replace(/^departement (de la|de l|des|du|de|d) /, "");      // « Département de Paris » et « Paris » : même chose
+const vig = flow.get("vigilance"), vues = new Map();
+if (vig && msg.dep) for (const a of vig.alertes) if (simple(a.dep) === simple(msg.dep) && a.fin > maintenant) {
+    const v = vues.get(a.quoi); if (!v || a.niveau > v.niveau) vues.set(a.quoi, a);
+}
+const vigilance = vig && msg.dep ? { lu: vig.lu, alertes: [...vues.values()].sort((a, b) => b.niveau - a.niveau) } : null;
+
+// ---- Air et pollens des prochaines 24 heures
+let air = null;
+if (recu.air && recu.air.hourly) {
+    const a = recu.air.hourly, k = a.time.map((t, j) => [t * 1000, j]).filter(([t]) => t > maintenant - 3600000 && t < maintenant + 86400000).map(x => x[1]);
+    const max = n => { const l = k.map(j => (a[n] || [])[j]).filter(x => x != null); return l.length ? arr(Math.max(...l), 1) : null; };
+    if (k.length) air = { indice: arr(a.european_aqi[k[0]]), indiceMax: arr(max("european_aqi")), pm25: max("pm2_5"), ozone: max("ozone"), no2: max("nitrogen_dioxide"),
+        pollens: [["Aulne", "alder"], ["Bouleau", "birch"], ["Graminées", "grass"], ["Armoise", "mugwort"], ["Olivier", "olive"], ["Ambroisie", "ragweed"]].map(([n, x]) => ({ nom: n, max: max(x + "_pollen") })).filter(x => x.max != null) };
+}
+
+// ---- Lune : âge depuis une nouvelle lune connue, au milieu de la nuit affichée
+const age = (((coucher || maintenant) / 2 + lever / 2 - Date.UTC(2000, 0, 6, 18, 14)) / 86400000 % 29.530588 + 29.530588) % 29.530588;
+const eclairee = arr(50 * (1 - Math.cos(2 * Math.PI * age / 29.530588)));
+const phase = eclairee <= 2 ? "Nouvelle lune" : eclairee >= 98 ? "Pleine lune" : Math.abs(eclairee - 50) <= 6 ? (age < 14.8 ? "Premier quartier" : "Dernier quartier") : (eclairee < 50 ? "Croissant" : "Gibbeuse") + (age < 14.8 ? " croissant" : " décroissant") + (eclairee < 50 ? "" : "e");
+
+const resultat = { calcule: maintenant, tz: base.timezone, altitude: base.elevation, heures: heures, jours: jours, fiabilite: fiabilite, nuit: nuit,
+    tendance: tendance, vigilance: vigilance, air: air, lune: { phase: phase, eclairee: eclairee, croissante: age < 14.77 } };
+const cache = Object.assign({}, flow.get("meteo")); cache[msg.cle] = resultat;
+for (const k of Object.keys(cache)) if (maintenant - cache[k].calcule > 12 * 3600000) delete cache[k];
+// S'il manque les modèles ou la tendance, on ne garde pas la réponse : on réessaiera au prochain affichage
+if (modeles.length && tendance) flow.set("meteo", cache);
+msg.statusCode = 200; msg.payload = resultat; msg.headers = {}; delete msg.recu;
+return msg;
+},
+"etat": function (msg, node, flow, env, fs) {
+// Lit (GET) ou enregistre (POST) les repas, les courses et les réglages de l'écran, dans etat.json
+const DOSSIER = env.get("DOSSIER"), FICHIER = DOSSIER + "/etat.json";
+const vide = { personnes: 2, repas: {}, coches: [], ajouts: [], seuil: 90, lieu: 0,
+    lieux: [{ nom: "Paris", lat: 48.853, lon: 2.349, tz: "Europe/Paris", dep: "Paris" }] };
+const lire = (f, defaut) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return defaut; } };
+msg.headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+
+if (msg.req.method === "GET") {
+    const livre = lire(DOSSIER + "/recettes.json", null);
+    msg.statusCode = livre ? 200 : 500;
+    msg.payload = livre ? { etat: Object.assign({}, vide, lire(FICHIER, {})), recettes: livre.recettes, catalogue: livre.catalogue }
+                        : { erreur: "recettes.json est illisible : une virgule ou un guillemet en trop ?" };
+    return msg;
+}
+// On ne garde que ce qu'on connaît, avec des tailles raisonnables
+const e = msg.payload || {}, texte = (x, n) => String(x ?? "").slice(0, n);
+const borne = (x, a, b, d) => Number.isFinite(Number(x)) ? Math.min(b, Math.max(a, Math.round(Number(x)))) : d;
+if (!String(msg.req.headers["content-type"] || "").startsWith("application/json") || typeof e.repas !== "object" || !Array.isArray(e.lieux)) {
+    msg.statusCode = 400; msg.payload = { erreur: "état invalide" }; return msg;
+}
+const repas = {};
+for (let j = 0; j < 7; j++) for (const q of ["midi", "soir"]) {
+    const r = (e.repas || {})[j + "-" + q];
+    if (r && r.id) repas[j + "-" + q] = { id: texte(r.id, 40), personnes: borne(r.personnes, 1, 12, 2) };
+}
+const lieux = e.lieux.slice(0, 8).filter(l => l && Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180)
+    .map(l => ({ nom: texte(l.nom, 60), lat: Number(l.lat), lon: Number(l.lon), tz: texte(l.tz, 60), dep: texte(l.dep, 60) }));
+const propre = {
+    personnes: borne(e.personnes, 1, 12, 2), repas: repas,
+    coches: (e.coches || []).slice(0, 300).map(x => texte(x, 80)),
+    ajouts: (e.ajouts || []).slice(0, 100).map(a => ({ nom: texte(a.nom, 80), rayon: texte(a.rayon, 40) })),
+    seuil: [70, 80, 90].includes(Number(e.seuil)) ? Number(e.seuil) : 90,
+    lieux: lieux.length ? lieux : vide.lieux, lieu: borne(e.lieu, 0, Math.max(0, lieux.length - 1), 0)
+};
+try {
+    fs.writeFileSync(FICHIER + ".tmp", JSON.stringify(propre, null, 1));   // écrit à côté puis remplace :
+    fs.renameSync(FICHIER + ".tmp", FICHIER);                              // jamais de fichier à moitié écrit
+    msg.statusCode = 200; msg.payload = { ok: true };
+} catch (err) { msg.statusCode = 500; msg.payload = { erreur: "enregistrement impossible" }; }
+return msg;
+},
+"villes": function (msg, node, flow, env, fs) {
+// Recherche d'une ville par son nom
+const q = String(msg.req.query.q || "").trim().slice(0, 60);
+msg.headers = {};
+if (q.length < 2) { msg.statusCode = 200; msg.payload = []; return [null, msg]; }
+msg.url = "https://geocoding-api.open-meteo.com/v1/search?count=6&language=fr&name=" + encodeURIComponent(q);
+return [msg, null];
+},
+"villes2": function (msg, node, flow, env, fs) {
+const ok = msg.statusCode === 200 && msg.payload;
+msg.headers = {}; msg.statusCode = ok ? 200 : 502;
+msg.payload = ok ? (msg.payload.results || []).map(v => ({ nom: v.name, detail: [v.admin2 || v.admin1, v.country].filter(Boolean).join(", "), lat: v.latitude, lon: v.longitude, tz: v.timezone, dep: v.country_code === "FR" ? v.admin2 || "" : "" })) : { erreur: "recherche impossible" };
+return msg;
+},
+"pression": function (msg, node, flow, env, fs) {
+// Construit la suite des cartes : 3 jours d'analyses passées, la dernière analyse, puis les prévisions.
+// Pour chacune, on donne aussi la carte qui avait été prévue 24 h plus tôt pour la même heure.
+const BASE = "https://data.consumer-digital.api.metoffice.gov.uk/v1/surface-pressure/colour/", HEURE = 3600000;
+const z = n => String(n).padStart(2, "0");
+const adresse = (edition, ech) => { const d = new Date(edition), h = z(d.getUTCHours()); return BASE + d.toISOString().slice(0, 10) + "T" + h + "00/FSXX" + h + "T_" + z(ech) + ".gif"; };
+const existe = (edition, ech) => (new Date(edition).getUTCHours() === 0 ? [0, 12, 24, 36, 48, 60, 72, 84] : [0, 12, 24, 36, 48, 60, 72, 96, 120]).includes(ech);
+
+let derniere = 0; const echeances = new Set();
+for (const m of String(msg.payload || "").matchAll(/surface-pressure\/colour\/(\d{4}-\d\d-\d\d)T(\d\d)00\/FSXX\d\dT_(\d+)\.gif/g)) {
+    const e = Date.parse(m[1] + "T" + m[2] + ":00:00Z");
+    if (e > derniere) { derniere = e; echeances.clear(); }
+    if (e === derniere) echeances.add(Number(m[3]));
+}
+msg.headers = {};
+if (!derniere) {
+    const g = flow.get("pression");
+    msg.statusCode = g ? 200 : 502; msg.payload = g || { erreur: "cartes du Met Office introuvables" }; return msg;
+}
+const cartes = [];
+for (let h = -84; h < 0; h += 12) cartes.push({ t: derniere + h * HEURE, heures: h, url: adresse(derniere + h * HEURE, 0), veille: adresse(derniere + (h - 24) * HEURE, 24) });
+for (const h of [...echeances].sort((a, b) => a - b)) cartes.push({ t: derniere + h * HEURE, heures: h, url: adresse(derniere, h), veille: existe(derniere - 24 * HEURE, h + 24) ? adresse(derniere - 24 * HEURE, h + 24) : null });
+msg.payload = { lu: Date.now(), edition: derniere, cartes: cartes }; flow.set("pression", msg.payload); msg.statusCode = 200;
+return msg;
+},
+"vol1": function (msg, node, flow, env, fs) {
+// Prépare les données de l'analyse : le lieu, quatre points à 250 km autour, l'ancienne prévision, les aérodromes
+const q = msg.req.query, lat = Number(q.lat), lon = Number(q.lon);
+msg.headers = {};
+if (q.lat === undefined || q.lon === undefined || !(Math.abs(lat) <= 85) || !(Math.abs(lon) <= 180)) {
+    msg.statusCode = 400; msg.payload = { erreur: "lieu invalide" }; return [null, msg];
+}
+msg.cle = lat.toFixed(2) + "," + lon.toFixed(2); msg.lat = lat; msg.lon = lon;
+const garde = (flow.get("vol") || {})[msg.cle];
+if (garde && Date.now() - garde.calcule < 15 * 60000) { msg.statusCode = 200; msg.payload = garde; return [null, msg]; }
+const DLAT = 2.25, dlon = DLAT / Math.cos(lat * Math.PI / 180), long = x => ((x + 540) % 360 - 180).toFixed(3);
+const fin = "&timezone=auto&timeformat=unixtime&past_days=1&forecast_days=4", ou = "latitude=" + lat.toFixed(4) + "&longitude=" + lon.toFixed(4);
+const voisins = [[lat + DLAT, lon], [lat - DLAT, lon], [lat, lon + dlon], [lat, lon - dlon]];
+msg.recu = {};
+msg.aFaire = [
+    ["centre", "https://api.open-meteo.com/v1/forecast?" + ou + fin + "&hourly=pressure_msl,temperature_2m,dew_point_2m,precipitation,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_850hPa,wind_speed_850hPa,wind_direction_850hPa,wind_speed_700hPa,wind_direction_700hPa,boundary_layer_height,sensible_heat_flux,cape,convective_inhibition,lifted_index,freezing_level_height"],
+    ["voisins", "https://api.open-meteo.com/v1/forecast?latitude=" + voisins.map(p => p[0].toFixed(3)).join(",") + "&longitude=" + voisins.map(p => long(p[1])).join(",") + "&timezone=GMT&timeformat=unixtime&past_days=2&forecast_days=5&hourly=pressure_msl"],
+    ["ancienne", "https://previous-runs-api.open-meteo.com/v1/forecast?" + ou + fin + "&hourly=pressure_msl,pressure_msl_previous_day1,precipitation,precipitation_previous_day1"],
+    ["metar", "https://aviationweather.gov/api/data/metar?format=json&taf=true&bbox=" + [lat - 1, lon - 1.4, lat + 1, lon + 1.4].map(x => x.toFixed(2)).join(",")]
+];
+return [msg, null];
+},
+"vol2": function (msg, node, flow, env, fs) {
+// Analyse automatique : évolution de la situation, changements depuis la veille, conditions de vol à voile
+const recu = msg.recu, B = recu.centre;
+msg.headers = {};
+if (!B || !B.hourly) {
+    const g = (flow.get("vol") || {})[msg.cle];
+    msg.statusCode = g ? 200 : 502; msg.payload = g ? Object.assign({}, g, { ancien: true }) : { erreur: "Open-Meteo ne répond pas" }; return msg;
+}
+const C = B.hourly, maintenant = Date.now(), N = C.time.length;
+let i0 = C.time.findIndex(t => t * 1000 > maintenant) - 1; if (i0 < 0) i0 = N - 1;
+const arr = (x, n = 0) => x == null || !isFinite(x) ? null : Math.round(x * 10 ** n) / 10 ** n;
+const ROSE = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
+const cap = d => d == null ? "?" : ROSE[Math.round(d / 22.5) % 16];
+const ecartCap = (a, b) => ((b - a + 540) % 360) - 180;                      // positif : le vent tourne vers la droite
+const somme = (k, a, b) => { let s = 0; for (let i = Math.max(0, a); i <= Math.min(N - 1, b); i++) s += C[k][i] || 0; return s; };
+const dateLocale = (t, o) => new Date(t * 1000).toLocaleString("fr-FR", { timeZone: B.timezone, ...o });
+const quand = i => dateLocale(C.time[i], { weekday: "long" }) + " vers " + Number(dateLocale(C.time[i], { hour: "2-digit" }).replace(/\D/g, "")) + " h";
+
+// ---- Champ de pression : vent géostrophique et forme des isobares, d'après les 4 points voisins
+const V = Array.isArray(recu.voisins) && recu.voisins.length === 4 ? recu.voisins.map(p => new Map(p.hourly.time.map((t, i) => [t, p.hourly.pressure_msl[i]]))) : null;
+const f = 2 * 7.292e-5 * Math.sin(msg.lat * Math.PI / 180), DIST = 2 * 2.25 * 111195;
+function champ(i) {
+    const p = C.pressure_msl[i]; if (!V || p == null) return { p: p };
+    const [n, s, e, o] = V.map(m => m.get(C.time[i])); if ([n, s, e, o].some(x => x == null)) return { p: p };
+    const r = { p: p, courbure: (n + s + e + o) / 4 - p };                    // positif : creux ou dépression, négatif : dorsale ou anticyclone
+    if (Math.abs(msg.lat) > 15) {
+        const u = -(n - s) * 100 / DIST / (1.25 * f), v = (e - o) * 100 / DIST / (1.25 * f);
+        r.vent = Math.hypot(u, v) * 3.6; r.dir = (Math.atan2(-u, -v) * 180 / Math.PI + 360) % 360;
+    }
+    return r;
+}
+function situation(c) {
+    if (c.courbure == null) return c.p >= 1020 ? "hautes pressions" : c.p <= 1008 ? "basses pressions" : "pression moyenne";
+    if (c.p >= 1022 && c.courbure < 1) return "anticyclone";
+    if (c.p <= 1006 && c.courbure > -1) return "dépression";
+    return c.courbure > .8 ? "creux" : c.courbure < -.8 ? (c.p < 1010 ? "entre deux creux" : "dorsale") : c.vent < 25 ? "marais barométrique" : "flux régulier";
+}
+const force = v => v == null ? "" : v < 20 ? "faible" : v < 45 ? "modéré" : v < 70 ? "rapide" : "très rapide";
+const etapes = [-12, 0, 24, 48, 72].map((h, k, l) => {
+    const i = i0 + h; if (i < 0 || i >= N) return null; const c = champ(i);
+    return { h: h, t: C.time[i] * 1000, p: arr(c.p), situation: situation(c), flux: c.vent == null ? null : { cap: c.vent < 5 ? "variable" : cap(c.dir), vent: arr(c.vent), force: force(c.vent) },
+        t850: arr(C.temperature_850hPa[i]), iso0: arr(C.freezing_level_height[i], -2), pluie: k ? arr(somme("precipitation", i0 + l[k - 1] + 1, i), 1) : null };
+}).filter(Boolean);
+
+// ---- Fronts : chute ou hausse nette de la température à 1 500 m, confirmée par la pluie, la pression ou la rotation du vent
+const fronts = [], dT = i => C.temperature_850hPa[i + 6] - C.temperature_850hPa[i - 6];
+for (let j = Math.max(6, i0 - 12); j < Math.min(N - 6, i0 + 72); j++) {
+    const d = dT(j); if (!(Math.abs(d) >= 4)) continue;
+    let sommet = true; for (let k = -9; k <= 9; k++) { const x = j + k; if (x >= 6 && x < N - 6 && Math.sign(dT(x)) === Math.sign(d) && (Math.abs(dT(x)) > Math.abs(d) || (Math.abs(dT(x)) === Math.abs(d) && x < j))) sommet = false; }
+    if (!sommet) continue;
+    // Heure du passage : le moment où la température change le plus, et non le début de la fenêtre de 12 h
+    let poids = 0, centre = 0; for (let x = j - 6; x < j + 6; x++) { const v = Math.max(0, (C.temperature_850hPa[x + 1] - C.temperature_850hPa[x]) * Math.sign(d)); poids += v; centre += v * (x + .5); }
+    const i = Math.max(6, Math.min(N - 7, Math.round(centre / poids)));
+    const rotation = ecartCap(C.wind_direction_850hPa[i - 6], C.wind_direction_850hPa[i + 6]), pluie = somme("precipitation", i - 4, i + 4);
+    const P = C.pressure_msl, remonte = P[i + 4] > P[i] + .3 && P[i] <= P[i - 4] + .3, couvert = (C.cloud_cover_low[i] || 0) >= 70 || (C.cloud_cover_mid[i] || 0) >= 70;
+    const indices = d < 0 ? [pluie >= .5, remonte, rotation >= 20] : [pluie >= .5, couvert, P[i] < P[i - 6]];
+    const n = indices.filter(Boolean).length; if (!n) continue;
+    fronts.push({ t: C.time[i] * 1000, type: d < 0 ? "froid" : "chaud", sur: n >= 2 ? "probable" : "possible", ecart: arr(Math.abs(d)), avant: cap(C.wind_direction_850hPa[i - 6]), apres: cap(C.wind_direction_850hPa[i + 6]), pluie: arr(pluie, 1), quand: quand(i), passe: i < i0 });
+}
+
+// ---- Qu'est-ce qui a changé depuis la prévision d'hier ?
+let revision = null;
+const A = recu.ancienne && recu.ancienne.hourly;
+if (A) {
+    const a0 = A.time.indexOf(C.time[i0]), P = A.pressure_msl, Q = A.pressure_msl_previous_day1;
+    const rms = dec => { let s = 0, n = 0; for (let i = a0; i <= a0 + 60; i++) if (P[i] != null && Q[i + dec] != null) { s += (P[i] - Q[i + dec]) ** 2; n++; } return n >= 36 ? Math.sqrt(s / n) : Infinity; };
+    if (a0 >= 0 && isFinite(rms(0))) {
+        let dec = 0; for (let k = -12; k <= 12; k++) if (rms(k) < rms(dec)) dec = k;
+        const base = rms(0), net = Math.abs(dec) >= 2 && rms(dec) < base * .7 && base >= .8;
+        const tot = k => { let s = 0; for (let i = a0; i <= Math.min(a0 + 72, A.time.length - 1); i++) s += A[k][i] || 0; return s; };
+        revision = { ecart: arr(base, 1), niveau: base < 1 ? "stable" : base < 2.5 ? "ajustée" : "nettement changée", decalage: net ? dec : 0, pluie: arr(tot("precipitation")), pluieAvant: arr(tot("precipitation_previous_day1")) };
+    }
+}
+
+// ---- Texte de synthèse
+const E = h => etapes.find(e => e.h === h), m = E(0), av = E(-12), textes = [];
+if (m && av) { const d = m.p - av.p; textes.push("Depuis 12 h, la pression " + (Math.abs(d) < 2 ? "est stable (" + m.p + " hPa)" : (d > 0 ? "monte" : "baisse") + " de " + Math.abs(d) + " hPa (de " + av.p + " à " + m.p + ")") + ". Situation actuelle : " + m.situation + (m.flux ? ", flux de " + m.flux.cap + " " + m.flux.force : "") + "."); }
+if (fronts.length) for (const x of fronts) textes.push("Front " + x.type + " " + x.sur + " " + x.quand + (x.passe ? " (déjà passé)" : "") + " : " + (x.type === "froid" ? "−" : "+") + x.ecart + "° à 1 500 m" + (x.avant !== x.apres ? ", vent de " + x.avant + " puis " + x.apres : "") + (x.pluie >= .5 ? ", " + String(x.pluie).replace(".", ",") + " mm" : ", peu ou pas de pluie") + ".");
+else textes.push("Aucun front net repéré ici d'ici 3 jours.");
+const suite = etapes.filter(e => e.h >= 0);
+if (suite.length > 1) { const d = suite[suite.length - 1].p - suite[0].p, min = suite.reduce((a, b) => b.p < a.p ? b : a); textes.push("À 3 jours : " + (Math.abs(d) < 4 ? "pression proche d'aujourd'hui" : "pression en " + (d > 0 ? "hausse" : "baisse") + " de " + Math.abs(d) + " hPa") + (min.h > 0 && min.h < 72 && suite[0].p - min.p >= 5 ? ", avec un creux à " + min.p + " hPa entre-temps" : "") + ". Vers : " + suite[suite.length - 1].situation + "."); }
+if (revision) textes.push("Par rapport à la prévision d'hier : " + revision.niveau + " (écart moyen de " + String(revision.ecart).replace(".", ",") + " hPa)" + (revision.decalage ? ", tout arrive environ " + Math.abs(revision.decalage) + " h plus " + (revision.decalage > 0 ? "tôt" : "tard") : "") + (Math.abs(revision.pluie - revision.pluieAvant) >= 3 ? ", pluie revue de " + revision.pluieAvant + " à " + revision.pluie + " mm sur 3 jours" : "") + ".");
+
+// ---- Vol à voile, jour par jour
+const jours = new Map();
+C.time.forEach((t, i) => { const k = dateLocale(t, { year: "numeric", month: "2-digit", day: "2-digit" }); (jours.get(k) || jours.set(k, []).get(k)).push(i); });
+const planeur = [...jours.values()].filter(l => C.time[l[l.length - 1]] * 1000 > maintenant).slice(0, 4).map(l => {
+    const h = l.map(i => {
+        const T = C.temperature_2m[i], H = Math.max(0, -(C.sensible_heat_flux[i] || 0)), zi = C.boundary_layer_height[i];   // flux négatif : le sol chauffe l'air
+        const w = T == null || zi == null ? 0 : Math.cbrt(9.81 / (T + 273.15) * H / 1200 * zi);                            // vitesse convective w*, en m/s
+        const condensation = Math.max(0, 125 * (T - C.dew_point_2m[i])), voile = (C.cloud_cover_low[i] || 0) >= 85 || (C.precipitation[i] || 0) >= .2;
+        return { i: i, w: voile ? w * .4 : w, plafond: Math.min(zi || 0, condensation), cumulus: condensation < (zi || 0) };
+    });
+    const m = h.reduce((a, b) => b.w > a.w ? b : a), i = m.i, bons = h.filter(x => x.w >= 1), max = k => Math.max(...l.map(j => C[k][j] == null ? -Infinity : C[k][j]));
+    const milieu = l.find(j => Number(dateLocale(C.time[j], { hour: "2-digit" }).replace(/\D/g, "")) === 14) ?? i, v = m.w >= 1 ? i : milieu, u = k => C[k][v];
+    const li = Math.min(...l.map(j => C.lifted_index[j] == null ? 99 : C.lifted_index[j])), cape = max("cape"), alertes = [];
+    if (cape >= 800 || li <= -3) alertes.push("orages possibles"); else if (cape >= 300 && li <= 0) alertes.push("surdéveloppement possible");
+    if (max("wind_gusts_10m") >= 50) alertes.push("rafales " + arr(max("wind_gusts_10m")) + " km/h");
+    if (m.w >= 1 && u("wind_speed_850hPa") >= 40) alertes.push("thermiques hachés par le vent");
+    if (u("wind_speed_700hPa") >= 45 && u("wind_speed_700hPa") > u("wind_speed_850hPa") && Math.abs(ecartCap(u("wind_direction_850hPa"), u("wind_direction_700hPa"))) <= 30) alertes.push("onde à surveiller si un relief est en travers");
+    const pluie = somme("precipitation", l[0] + 8, l[0] + 19); if (pluie >= 1) alertes.push("pluie en journée");
+    const visi = Math.min(...l.slice(8, 20).map(j => C.visibility[j] == null ? 99999 : C.visibility[j])); if (visi < 5000) alertes.push("visibilité sous 5 km");
+    return { t: C.time[l[0]] * 1000, note: m.w < 1 ? "nul" : m.w < 1.5 ? "faible" : m.w < 2.2 ? "moyen" : m.w < 3 ? "bon" : "très bon", w: arr(m.w, 1), plafond: m.w >= 1 ? arr(m.plafond, -2) : null, cumulus: m.w >= 1 ? m.cumulus : null,
+        de: bons.length ? C.time[bons[0].i] * 1000 : null, a: bons.length ? C.time[bons[bons.length - 1].i] * 1000 + 3600000 : null,
+        sol: { cap: cap(u("wind_direction_10m")), v: arr(u("wind_speed_10m")) }, v1500: { cap: cap(u("wind_direction_850hPa")), v: arr(u("wind_speed_850hPa")) }, v3000: { cap: cap(u("wind_direction_700hPa")), v: arr(u("wind_speed_700hPa")) },
+        iso0: arr(u("freezing_level_height"), -2), cape: arr(cape), li: li === 99 ? null : arr(li), alertes: alertes };
+});
+
+// ---- Aérodromes : les 4 plus proches
+const rad = x => x * Math.PI / 180;
+const metars = (Array.isArray(recu.metar) ? recu.metar : []).filter(x => x && x.rawOb && x.lat != null).map(x => {
+    const a = Math.sin(rad(x.lat - msg.lat) / 2) ** 2 + Math.cos(rad(x.lat)) * Math.cos(rad(msg.lat)) * Math.sin(rad(x.lon - msg.lon) / 2) ** 2;
+    const miles = String(x.visib ?? "");
+    return { code: x.icaoId, nom: String(x.name || "").split(",")[0].replace(/\s*(Arpt|Airport|Intl)\b/g, "").trim(), km: arr(12742 * Math.asin(Math.sqrt(a))), metar: x.rawOb, taf: x.rawTaf || null, t: Date.parse(x.reportTime),
+        vent: x.wspd == null || x.wdir == null ? null : x.wspd === 0 ? "calme" : (x.wdir === "VRB" || x.wdir === 0 ? "variable" : String(x.wdir).padStart(3, "0") + "°") + " " + x.wspd + (x.wgst ? " à " + x.wgst : "") + " kt",
+        visi: miles === "" ? null : miles.includes("+") ? "10 km ou plus" : String(arr(Number(miles) * 1.609, 1)).replace(".", ",") + " km", qnh: arr(x.altim),
+        plafond: (() => { const b = (x.clouds || []).filter(n => ["BKN", "OVC"].includes(n.cover) && n.base != null).map(n => n.base); return b.length ? Math.min(...b) : null; })() };
+}).sort((a, b) => a.km - b.km).slice(0, 4);
+
+const r = { calcule: maintenant, tz: B.timezone, altitude: arr(B.elevation), etapes: etapes, fronts: fronts, revision: revision, textes: textes, planeur: planeur, metars: metars };
+const cache = Object.assign({}, flow.get("vol")); cache[msg.cle] = r;
+for (const k of Object.keys(cache)) if (maintenant - cache[k].calcule > 12 * 3600000) delete cache[k];
+if (V && A) flow.set("vol", cache);       // incomplet : on ne garde pas, on réessaiera
+msg.statusCode = 200; msg.payload = r; delete msg.recu;
+return msg;
+}};
+const lancer = (nom, msg) => FONCTIONS[nom](msg, noeudLocal, fluxLocal, envLocal, fsLocal);
+async function chaine(debut, fin, req, sans) {
+  const [suite, fini] = lancer(debut, { req });
+  if (fini) return fini;
+  let msg = suite; msg.aFaire = msg.aFaire.filter(x => !sans.includes(x[0]));
+  for (;;) {
+    const [demande, termine] = lancer("boucle", msg);
+    if (termine) return lancer(fin, termine);
+    msg = demande;
+    try { const r = await fetch(msg.url); msg.statusCode = r.status; msg.payload = await r.json(); } catch { msg.statusCode = 0; msg.payload = null; }
+  }
+}
+const imageExiste = url => new Promise(ok => { const i = new Image(), t = setTimeout(() => ok(false), 12000); i.onload = () => { clearTimeout(t); ok(true); }; i.onerror = () => { clearTimeout(t); ok(false); }; i.src = url; });
+async function cartesLocales(req) {
+  const g = fluxLocal.get("pression"); if (g && g.edition && Date.now() - g.lu < 3600000) return { statusCode: 200, payload: g };
+  // Sans serveur on ne peut pas lire la page du Met Office : on cherche la dernière édition qui existe
+  const DEMI = 43200000; let e = Math.floor((Date.now() - 3 * 3600000) / DEMI) * DEMI;
+  for (let k = 0; k < 4; k++, e -= DEMI) {
+    const d = new Date(e), h = String(d.getUTCHours()).padStart(2, "0"), base = `surface-pressure/colour/${d.toISOString().slice(0, 10)}T${h}00/FSXX${h}T_`;
+    if (!await imageExiste("https://data.consumer-digital.api.metoffice.gov.uk/v1/" + base + "24.gif")) continue;
+    return lancer("pression", { req, payload: (h === "00" ? [0, 12, 24, 36, 48, 60, 72, 84] : [0, 12, 24, 36, 48, 60, 72, 96, 120]).map(x => base + String(x).padStart(2, "0") + ".gif").join(" ") });
+  }
+  return { statusCode: 502, payload: { erreur: "aucune carte récente trouvée" } };
+}
+async function apiLocale(url, corps) {
+  const [chemin, reste] = url.split("?"), req = { method: corps ? "POST" : "GET", headers: { "content-type": "application/json" }, query: Object.fromEntries(new URLSearchParams(reste || "")) };
+  let m;
+  if (chemin === "etat") m = lancer("etat", { req, payload: corps && JSON.parse(JSON.stringify(corps)) });
+  else if (chemin === "meteo") m = await chaine("demande", "calcul", req, ["vigilance"]);
+  else if (chemin === "vol") m = await chaine("vol1", "vol2", req, ["metar"]);
+  else if (chemin === "pression") m = await cartesLocales(req);
+  else { const [s, f] = lancer("villes", { req }); m = f; if (s) { const x = await fetch(s.url); m = lancer("villes2", { statusCode: x.status, payload: await x.json() }); } }
+  if (m.statusCode !== 200) throw new Error(m.payload.erreur || "erreur " + m.statusCode);
+  return m.payload;
+}
+async function api(url, corps) {
+  if (AUTONOME) return apiLocale(url, corps);
+  const r = await fetch("/ecran/" + url, corps ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) } : { cache: "no-store" });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.erreur || "erreur " + r.status);
+  return j;
+}
+let envoi;
+function garder() { clearTimeout(envoi); envoi = setTimeout(() => api("etat", E).catch(() => dire("Pas enregistré : Node-RED ne répond pas")), 400); }
+async function chargerMeteo() {
+  const l = lieu();
+  try { const m = await api(`meteo?lat=${l.lat}&lon=${l.lon}&dep=${encodeURIComponent(l.dep || "")}`); if (l === lieu()) { METEO = m; erreurMeteo = null; } }
+  catch (e) { erreurMeteo = e instanceof TypeError ? "Node-RED ne répond pas" : e.message; }
+  if (!$("veille").hidden) montrerVeille(); else if (vue === "meteo" && !["cartes", "pilote"].includes(sousVue) && $("dessus").hidden) dessiner();
+}
+
+// ---------- dessins ----------
+function icone(code, jour = true) {
+  const soleil = (x, y, r) => `<g stroke="#ffc247" stroke-width="2.6" stroke-linecap="round"><circle cx="${x}" cy="${y}" r="${r}" fill="#ffc247" stroke="none"/>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => { const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180); return `<path d="M${x + c * (r + 3.5)} ${y + s * (r + 3.5)}L${x + c * (r + 7)} ${y + s * (r + 7)}"/>`; }).join("")}</g>`;
+  const lune = (x, y, r) => `<path d="M${x + r * .3} ${y - r}A${r} ${r} 0 1 0 ${x + r} ${y + r * .4}A${r * .9} ${r * .9} 0 0 1 ${x + r * .3} ${y - r}Z" fill="#e6dfb8"/>`;
+  const astre = jour ? soleil : lune;
+  const nuage = (y, c) => `<path d="M14 ${y + 14}a8 8 0 0 1 1-16 11 11 0 0 1 21-2 8.5 8.5 0 0 1 1 18Z" fill="${c}"/>`;
+  const gouttes = (c, n) => [16, 25, 34].slice(0, n).map(x => `<path d="M${x} 37l-3 7" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`).join("");
+  const flocons = [16, 25, 34].map(x => `<circle cx="${x}" cy="41" r="2.6" fill="#fff"/>`).join("");
+  let d, nom;
+  if (code === 0) [d, nom] = [astre(24, 24, 11), jour ? "ciel clair" : "nuit claire"];
+  else if (code <= 2) [d, nom] = [astre(33, 15, 7) + nuage(22, "#c4d0d9"), "partiellement nuageux"];
+  else if (code === 3) [d, nom] = [`<g transform="translate(5 -6)">${nuage(20, "#7f919f")}</g>` + nuage(24, "#c4d0d9"), "couvert"];
+  else if (code <= 48) [d, nom] = [nuage(13, "#b4c1cb") + '<path d="M9 34h30M13 40h24" stroke="#b4c1cb" stroke-width="3" stroke-linecap="round"/>', "brouillard"];
+  else if (code <= 57) [d, nom] = [nuage(17, "#b4c1cb") + gouttes(code >= 56 ? "#d3a6ff" : "#6cb8f5", 2), code >= 56 ? "bruine verglaçante" : "bruine"];
+  else if (code === 66 || code === 67) [d, nom] = [nuage(17, "#9aabb8") + gouttes("#d3a6ff", 3), "pluie verglaçante"];
+  else if ((code >= 71 && code <= 77) || code === 85 || code === 86) [d, nom] = [nuage(17, "#c4d0d9") + flocons, "neige"];
+  else if (code >= 95) [d, nom] = [nuage(15, "#8fa0ad") + '<path d="M26 28l-6 9h6l-3 9 10-12h-6l4-6Z" fill="#ffc247"/>', "orage"];
+  else [d, nom] = [nuage(17, "#9aabb8") + gouttes("#6cb8f5", 3), code >= 80 ? "averses" : "pluie"];
+  return el("span", { svg: `<svg class="meteo-ic" viewBox="0 0 48 48" role="img" aria-label="${nom}"><title>${nom}</title>${d}</svg>` });
+}
+const ICONES = {
+  meteo: ["Météo", '<circle cx="9" cy="9" r="3.5"/><path d="M9 2v1M2 9h1M4 4l.7.7M14 4l-.7.7M8 20h9a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.500 1A3.5 3.5 0 0 0 8 20Z"/>'],
+  repas: ["Repas", '<path d="M6 3v6a2.5 2.5 0 0 0 5 0V3M8.500 3v18M17 13V3c-2.500 1-3.500 4-3.500 7 0 2 1 3 3.500 3Zm0 0v8"/>'],
+  courses: ["Courses", '<path d="M3 4h2.500l2 11h10l2-8H6.500"/><circle cx="9" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/>'],
+  lieu: ["Lieu", '<path d="M12 21s7-6.500 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/>'],
+  veille: ["Veille", '<path d="M19 14.500A8 8 0 0 1 9.500 5a8 8 0 1 0 9.500 9.500Z"/>']
+};
+function menu() {
+  $("nav").replaceChildren(...Object.entries(ICONES).map(([k, [nom, d]]) => el("button", { class: k === vue ? "on" : "", "aria-current": k === vue ? "page" : null, "aria-label": k === "lieu" ? "Lieu : " + lieu().nom : null, clic: () => k === "veille" ? montrerVeille(0) : aller(k) },
+    el("span", { svg: `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, style: "display:grid" }), el("span", {}, k === "lieu" ? lieu().nom : nom))));
+}
+function aller(v) { vue = v; fermerDessus(); dessiner(); }
+function dessiner() {
+  nettoyages.forEach(f => f()); nettoyages = [];
+  menu();
+  VUE.replaceChildren(...({ meteo: vueMeteo, repas: vueRepas, courses: vueCourses, lieu: vueLieu }[vue])());
+}
+
+// ---------- météo ----------
+function attente() {
+  return el("div", { class: "vide" }, erreurMeteo
+    ? el("div", {}, el("p", {}, "Météo indisponible : " + erreurMeteo), el("button", { style: "margin-top:12px", clic: () => { erreurMeteo = null; dessiner(); chargerMeteo(); } }, "Réessayer"))
+    : "Je récupère la météo. La première fois pour un lieu, compte quelques secondes de plus.");
+}
+const ONGLETS = { jour: "Aujourd'hui", semaine: "7 jours", modeles: "Fiabilité", tendance: "14 jours", nuit: "Cette nuit", air: "Air", cartes: "Cartes", pilote: "Pilote" };
+function vueMeteo() {
+  const barre = el("div", { class: "barre onglets" }, Object.entries(ONGLETS).map(([k, n]) => el("button", { class: k === sousVue ? "on" : "", "aria-pressed": k === sousVue, clic: () => { sousVue = k; dessiner(); } }, n)));
+  if (sousVue === "cartes") return [barre, ...vueCartes()];
+  if (sousVue === "pilote") return [barre, ...vuePilote()];
+  if (!METEO) return [barre, attente()];
+  return [barre, ...({ jour: vueJour, semaine: vueSemaine, modeles: vueModeles, tendance: vueTendance, nuit: vueNuit, air: vueAir }[sousVue])()];
+}
+function bandeauVigilance() {
+  const v = METEO && METEO.vigilance; if (!v || !v.alertes.length) return null;
+  const COULEUR = { 2: "jaune", 3: "orange", 4: "rouge" };
+  return el("div", { class: "vigi" }, v.alertes.map(a => el("span", { class: "n" + a.niveau }, `Vigilance ${COULEUR[a.niveau] || ""} : ${a.quoi}, jusqu'à ${fmt(a.fin, { weekday: "short" }) + " " + hh(a.fin)}`)));
+}
+const pluieTexte = h => h.pluie > 0 ? nb(h.pluie, 1) : h.proba >= 20 ? h.proba + " %" : "–";
+const typeCourt = { "pluie et neige": "mixte", "grêle possible": "grêle", "verglaçante": "verglas" };
+const LIGNES = [["Température °C", h => nb(h.temp), "t"], ["Humidité %", h => nb(h.hum)], ["Pluie mm", pluieTexte], ["Type", h => typeCourt[h.type] || h.type || "–", "petit"], ["Vent km/h", h => nb(h.vent)], ["Rafales km/h", h => nb(h.rafales)], ["Isotherme 0° m", h => nb(h.iso0), "petit"], ["CAPE J/kg", h => nb(h.cape)]];
+function tableauHeures(hs, lignes, cls = "") {
+  return el("div", { class: "heures " + cls }, el("div", { class: "titres" }, el("span"), el("span"), lignes.map(l => el("span", {}, l[0]))),
+    hs.map(h => el("div", { class: h.jour ? "" : "sombre" }, el("span", { class: "petit doux" }, hh(h.t)), icone(h.code, h.jour), lignes.map(l => el("span", { class: l[2] }, l[1](h))))));
+}
+function vueJour() {
+  const maintenant = Date.now(), hs = METEO.heures.filter(h => h.t > maintenant - 3600000).slice(0, 24), j = METEO.jours[0];
+  const avant = METEO.heures.filter(h => h.t <= maintenant - 10800000).pop(), ecart = avant && hs[0] ? hs[0].pression - avant.pression : 0;
+  const neige = hs[0] && hs[0].sol >= 1 ? `Neige au sol ${nb(hs[0].sol)} cm` : null;
+  const infos = [`Soleil ${hm(j.lever)} à ${hm(j.coucher)}`, j.normMax != null ? `Max ${nb(j.max)}° (normale ${nb(j.normMax)}°)` : null, hs[0] ? `${hs[0].pression} hPa ${ecart >= 1 ? "en hausse" : ecart <= -1 ? "en baisse" : "stable"}` : null, `UV max ${nb(j.uv)}`, neige].filter(Boolean);
+  return [bandeauVigilance(), el("p", { class: "petit doux fixe" }, infos.join("  ·  "), METEO.ancien ? el("b", { style: "color:var(--alerte)" }, "  ·  données anciennes") : null),
+    el("div", { class: "zone", tabindex: 0, "aria-label": "Prévisions heure par heure, à faire défiler" }, tableauHeures(hs, LIGNES))].filter(Boolean);
+}
+function vueSemaine() {
+  const j = METEO.jours[jourChoisi] || METEO.jours[0], cle = t => fmt(t, { day: "numeric", month: "numeric" });
+  const hs = METEO.heures.filter(h => cle(h.t) === cle(j.t + 43200000) && parseInt(hh(h.t)) % 3 === 0);
+  return [el("div", { class: "j7" }, METEO.jours.map((d, i) => el("button", { class: i === jourChoisi ? "on" : "", "aria-pressed": i === jourChoisi, clic: () => { jourChoisi = i; dessiner(); } },
+    el("span", { class: "petit doux" }, i ? jourCourt(d.t + 43200000) : "auj."), icone(d.code), el("span", {}, el("b", {}, nb(d.max) + "°"), el("span", { class: "doux" }, " " + nb(d.min) + "°")), el("span", { class: "petit", style: "color:var(--eau)" }, d.pluie > 0 ? nb(d.pluie, 1) + " mm" : "sec")))),
+    j.normMax != null ? el("p", { class: "petit doux fixe" }, `${majuscule(fmt(j.t + 43200000, { weekday: "long", day: "numeric", month: "long" }))} : normales de saison ${nb(j.normMin)}° le matin, ${nb(j.normMax)}° l'après-midi.`) : null,
+    el("div", { class: "zone", tabindex: 0 }, tableauHeures(hs, LIGNES.filter(l => l[0] !== "Rafales km/h"), "detail"))].filter(Boolean);
+}
+function verdict(f) { return f.accord == null ? ["trop peu", "var(--doux)"] : f.accord >= E.seuil ? ["✓ fiable", "var(--ok)"] : f.accord >= 60 ? ["~ incertain", "var(--alerte)"] : ["✕ désaccord", "var(--danger)"]; }
+function vueModeles() {
+  const F = METEO.fiabilite, noms = [...new Set(F.flatMap(f => f.lignes.map(l => l.nom)))];
+  if (!noms.length) return [el("div", { class: "vide" }, "La comparaison des modèles n'a pas pu être chargée. Elle reviendra au prochain rafraîchissement.")];
+  return [el("div", { class: "barre" }, el("span", {}, "Fiable si au moins"), [70, 80, 90].map(s => el("button", { class: s === E.seuil ? "on" : "", "aria-pressed": s === E.seuil, clic: () => { E.seuil = s; garder(); dessiner(); } }, s + " %")), el("span", {}, "des modèles concordent")),
+    el("div", { class: "zone", tabindex: 0 }, el("table", {},
+      el("thead", {}, el("tr", {}, el("th", {}, "Max ° / pluie mm"), F.map((f, i) => el("th", { scope: "col" }, i ? jourCourt(f.t + 43200000) : "auj.")))),
+      el("tbody", {}, el("tr", { class: "total" }, el("th", { scope: "row" }, "Verdict"), F.map(f => { const [t, k] = verdict(f); return el("td", { style: "font-size:13px;color:" + k }, t); })),
+        el("tr", { class: "total" }, el("th", { scope: "row" }, "Accord"), F.map(f => el("td", {}, f.accord == null ? "–" : f.accord + " %"))),
+        noms.map(n => el("tr", {}, el("th", { scope: "row" }, n), F.map(f => { const l = f.lignes.find(x => x.nom === n); return l ? el("td", { class: l.pluie >= 1 ? "mouille" : "" }, nb(l.max) + "° / " + nb(l.pluie, l.pluie < 10 ? 1 : 0)) : el("td", { class: "doux" }, "–"); })))))),
+    el("p", { class: "petit doux fixe" }, "Accord : part des modèles du même avis sur pluie ou sec (1 mm), et sur la température (à 2° près).")];
+}
+// ---------- tendance à 14 jours ----------
+function vueTendance() {
+  const T = METEO.tendance;
+  if (!T || !T.jours.length) return [el("div", { class: "vide" }, "La tendance n'a pas pu être chargée. Elle reviendra au prochain rafraîchissement.")];
+  return [el("table", { class: "tend fixe" }, el("thead", {}, el("tr", {}, el("th", {}, "Max °"), T.jours.map((d, i) => el("th", { scope: "col" }, i ? jourCourt(d.t + 43200000).replace(".", "") : "auj.")))),
+    el("tbody", {}, el("tr", {}, el("th", { scope: "row" }, "Probable"), T.jours.map(d => el("td", { style: "font-weight:600;font-size:15px" }, nb(d.p50)))),
+      el("tr", {}, el("th", { scope: "row" }, "Au plus"), T.jours.map(d => el("td", { class: "doux" }, nb(d.p90)))),
+      el("tr", {}, el("th", { scope: "row" }, "Au moins"), T.jours.map(d => el("td", { class: "doux" }, nb(d.p10)))),
+      el("tr", {}, el("th", { scope: "row" }, "Pluie %"), T.jours.map(d => el("td", { style: d.pluie >= 50 ? "color:var(--eau);font-weight:600" : null }, nb(d.pluie)))))),
+    el("div", { class: "barre" }, [["max", "Température max"], ["t850", "À 1 500 m (850 hPa)"]].map(([k, n]) => el("button", { class: k === courbeTendance ? "on" : "", "aria-pressed": k === courbeTendance, clic: () => { courbeTendance = k; dessiner(); } }, n))),
+    eventail(courbeTendance === "max" ? T.jours : T.t850),
+    el("p", { class: "petit doux fixe" }, `${T.scenarios} scénarios du modèle européen. Trait : scénario médian. Bande : 8 scénarios sur 10. Plus elle est large, moins c'est sûr.`)];
+}
+function eventail(P) {
+  const L = 686, H = 200, g = 36, d = 8, h = 8, b = 22;
+  const bas = Math.min(...P.map(p => p.p10)), haut = Math.max(...P.map(p => p.p90)), pas = haut - bas > 16 ? 5 : 2;
+  const y0 = Math.floor(bas / pas) * pas, y1 = Math.max(y0 + pas, Math.ceil(haut / pas) * pas);
+  const t0 = P[0].t, t1 = P[P.length - 1].t, x = t => g + (t - t0) / (t1 - t0) * (L - g - d), y = v => h + (y1 - v) / (y1 - y0) * (H - h - b), pt = (p, k) => x(p.t).toFixed(1) + " " + y(p[k]).toFixed(1);
+  let s = "";
+  for (let v = y0; v <= y1; v += pas) s += `<line x1="${g}" x2="${L - d}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "#a9bac6" : "#344553"}"/><text x="${g - 6}" y="${y(v) + 4}" text-anchor="end">${v}°</text>`;
+  s += `<path d="M${P.map(p => pt(p, "p90")).join("L")}L${P.slice().reverse().map(p => pt(p, "p10")).join("L")}Z" fill="#6cb8f5" fill-opacity=".22"/><path d="M${P.map(p => pt(p, "p50")).join("L")}" fill="none" stroke="#6cb8f5" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  for (let t = t0, i = 0; t <= t1; t += 2 * 86400000, i++) s += `<text x="${x(t)}" y="${H - 5}" text-anchor="${i ? "middle" : "start"}">${fmt(t + 43200000, { day: "numeric", month: "short" })}</text>`;
+  return el("div", { class: "zone", style: "overflow:hidden", svg: `<svg viewBox="0 0 ${L} ${H}" style="width:100%;height:100%" role="img" aria-label="Tendance sur 14 jours : de ${nb(bas)} à ${nb(haut)} degrés selon les scénarios">${s}</svg>` });
+}
+// ---------- nuit ----------
+function textesNuit() {
+  const n = METEO.nuit, L = METEO.lune;
+  return [
+    ["Ciel", n.clair === "toute" ? "Aucun nuage de la nuit" : n.clair === "partie" ? `Dégagé de ${hh(n.clairDe)} à ${hh(n.clairA)}` : n.clair === "non" ? "Jamais dégagé à 100 %" : "Inconnu", n.clair === "toute" ? "ok" : n.clair === "partie" ? "alerte" : "texte", "Bas, moyen et haut"],
+    ["Gel", n.gel === "oui" ? "Gel prévu" : n.gel === "sol" ? "Possible au sol" : n.gel === "non" ? "Pas de gel" : "Inconnu", n.gel === "oui" ? "danger" : n.gel === "sol" ? "alerte" : "ok", "Minimum " + nb(n.min, 1) + " °C"],
+    ["Brouillard", n.brouillard === "oui" ? "Prévu" : n.brouillard === "possible" ? "Possible" : "Non prévu", n.brouillard === "oui" ? "danger" : n.brouillard === "possible" ? "alerte" : "ok", "Visibilité et humidité"],
+    ["Lune", L.phase, "texte", "Éclairée à " + L.eclairee + " %"]
+  ];
+}
+const cartesNuit = () => el("div", { class: "cartes4" }, textesNuit().map(([t, v, k, d]) => el("div", { class: "bloc" }, el("span", { class: "doux petit" }, t), el("b", { style: `color:var(--${k})` }, v), el("span", { class: "doux petit" }, d))));
+function frise() {
+  const hs = METEO.nuit.heures;
+  const g = el("div", { class: "frise", style: `grid-template-columns:92px repeat(${hs.length},1fr)`, role: "img", "aria-label": "Nuages de la nuit, heure par heure, à trois étages" });
+  g.append(el("span"), ...hs.map((h, i) => el("span", { class: "doux", style: "text-align:center" }, hs.length < 18 || i % 2 === 0 ? parseInt(hh(h.t)) + "h" : "")));
+  for (const [nom, k] of [["Nuages hauts", "haut"], ["Nuages moyens", "moyen"], ["Nuages bas", "bas"]])
+    g.append(el("span", { class: "doux" }, nom), ...hs.map(h => el("i", { title: `${hh(h.t)} : ${h[k]} %`, style: `background:color-mix(in srgb,#d5dee5 ${h[k] ?? 0}%,#1d4470)` })));
+  return g;
+}
+function vueNuit() {
+  if (!METEO.nuit.heures.length) return [el("div", { class: "vide" }, "Pas de nuit à afficher pour ce lieu.")];
+  const l = lieu(), img = el("img", { class: "clearoutside", alt: "Prévision Clear Outside pour " + l.nom, src: `https://clearoutside.com/forecast_image_medium/${l.lat.toFixed(2)}/${l.lon.toFixed(2)}/forecast.png` });
+  img.onerror = () => img.replaceWith(el("p", { class: "doux petit" }, "Image Clear Outside indisponible."));
+  return [cartesNuit(), el("div", { class: "zone", tabindex: 0 }, frise(), el("p", { class: "petit doux", style: "margin-top:6px" }, "Bleu : dégagé. Clair : couvert. En dessous, l'avis du site Clear Outside, calculé à part."), img)];
+}
+// ---------- air ----------
+function vueAir() {
+  const A = METEO.air; if (!A) return [el("div", { class: "vide" }, "Qualité de l'air indisponible pour ce lieu.")];
+  const niveau = i => i == null ? ["inconnu", "doux"] : i <= 20 ? ["bon", "ok"] : i <= 40 ? ["correct", "ok"] : i <= 60 ? ["moyen", "alerte"] : i <= 80 ? ["mauvais", "danger"] : i <= 100 ? ["très mauvais", "danger"] : ["extrêmement mauvais", "danger"];
+  const [t, k] = niveau(A.indice), [tm, km] = niveau(A.indiceMax), pollens = A.pollens.filter(p => p.max >= .1);
+  return [el("div", { class: "deux" },
+    el("div", { class: "bloc" }, el("h2", {}, "Qualité de l'air"), el("b", { style: `color:var(--${k})` }, majuscule(t)), el("p", {}, "Au pire dans les 24 h : ", el("span", { style: `color:var(--${km})` }, tm)), el("dl", {}, [["Particules fines PM2,5", A.pm25], ["Ozone", A.ozone], ["Dioxyde d'azote", A.no2]].map(([n, v]) => [el("dt", { class: "doux" }, n), el("dd", {}, nb(v) + " µg/m³")])), el("p", { class: "petit doux" }, "Maximums des 24 prochaines heures. Échelle européenne.")),
+    el("div", { class: "bloc" }, el("h2", {}, "Pollens"), !A.pollens.length ? el("p", { class: "doux" }, "Pas de données pour ce lieu.") : pollens.length ? el("dl", {}, pollens.map(p => [el("dt", {}, p.nom), el("dd", {}, nb(p.max, p.max < 10 ? 1 : 0) + " grains/m³")])) : el("b", { style: "color:var(--ok);font-size:24px" }, "Aucun prévu"), el("p", { class: "petit doux" }, "Aulne, bouleau, graminées, armoise, olivier et ambroisie."), el("h2", { style: "margin-top:10px" }, "UV maximum du jour"), el("b", {}, nb(METEO.jours[0].uv, 1)), el("p", { class: "petit doux" }, METEO.jours[0].uv >= 3 ? "Protection solaire conseillée." : "Faible : pas de protection nécessaire.")))];
+}
+
+// ---------- cartes ----------
+function vueCartes() {
+  const types = { pression: "Pression", radar: "Pluie", satellite: "Satellite", cape: "CAPE", ptype: "Type de pluie", deg0: "Iso 0°", foudre: "Foudre" };
+  const barre = el("div", { class: "barre onglets" }, Object.entries(types).map(([k, n]) => el("button", { class: k === carte ? "on" : "", "aria-pressed": k === carte, clic: () => { carte = k; dessiner(); } }, n)));
+  if (carte === "foudre") return [barre, el("div", { class: "qr" }, qr("https://www.keraunos.org/", 250), el("div", { style: "display:grid;gap:12px" }, el("h1", {}, "Impacts de foudre et radar"), el("p", {}, "Scanne ce code : Keraunos s'ouvre sur ton téléphone."), el("p", { class: "doux petit" }, "Ce site ne permet pas de reprendre ses cartes ailleurs sans autorisation écrite."), risqueOrage()))];
+  const zone = el("div", { class: "carte" }), l = lieu();
+  if (carte === "pression") return [barre, zone, cartePression(zone)];
+  if (carte === "radar") return [barre, zone, carteRadar(zone)];
+  if (carte === "satellite") return [barre, zone, carteSatellite(zone)];
+  zone.append(el("iframe", { title: "Carte Windy : " + types[carte], src: `https://embed.windy.com/embed.html?type=map&location=coordinates&zoom=6&overlay=${carte}&product=ecmwf&level=surface&lat=${l.lat}&lon=${l.lon}&metricTemp=%C2%B0C&metricWind=km%2Fh` }));
+  return [barre, zone];
+}
+function risqueOrage() {
+  if (!METEO) return null;
+  const hs = METEO.heures.filter(h => h.t > Date.now() - 3600000).slice(0, 24), max = hs.reduce((a, b) => b.cape > a.cape ? b : a, hs[0]), orage = hs.find(h => h.code >= 95);
+  return el("p", {}, orage ? `Orage prévu ici vers ${hh(orage.t)}.` : `Pas d'orage prévu ici dans les 24 h (CAPE au plus haut : ${nb(max.cape)} J/kg).`);
+}
+function plusProche(cartes, t) { let k = 0; cartes.forEach((c, i) => { if (Math.abs(c.t - t) < Math.abs(cartes[k].t - t)) k = i; }); return k; }
+function cartePression(zone) {
+  const pied = el("div", { class: "barre sauts" }, el("span", { class: "doux" }, "Chargement des cartes du Met Office…"));
+  api("pression").then(({ cartes }) => {
+    const JOUR = 86400000, ici = plusProche(cartes, Date.now()); let i = ici, ancienne = false;
+    const img = el("img", { class: "pression", alt: "Carte de pression de surface du Met Office" }), titre = el("span", { class: "titre", role: "status" });
+    const avant = el("button", { class: "fleche", style: "left:6px", "aria-label": "12 heures avant", clic: () => voir(i - 1) }, "◀"), apres = el("button", { class: "fleche", style: "right:6px", "aria-label": "12 heures après", clic: () => voir(i + 1) }, "▶");
+    const sauts = [-3, -2, -1, 0, 1, 2, 3].map(j => { const k = plusProche(cartes, Date.now() + j * JOUR), ok = Math.abs(cartes[k].t - Date.now() - j * JOUR) < 13 * 3600000; return { k, b: el("button", { class: j ? "" : "large", disabled: !ok, clic: () => voir(k) }, j ? (j > 0 ? "+" : "−") + Math.abs(j) + " j" : "Maintenant") }; });
+    const hier = el("button", { class: "large", clic: () => { ancienne = !ancienne; voir(i); } }, "Prévue la veille");
+    img.onerror = () => { titre.textContent = "Cette carte n'est pas disponible"; };
+    function voir(k) {
+      i = Math.max(0, Math.min(cartes.length - 1, k)); const c = cartes[i], vieille = ancienne && c.veille;
+      img.src = vieille ? c.veille : c.url;
+      titre.textContent = majuscule(fmt(c.t, { weekday: "long", day: "numeric" })) + " à " + hh(c.t) + (vieille ? " : ce qui était prévu 24 h plus tôt" : c.heures <= 0 ? " : analyse" : ` : prévision à ${c.heures} h`);
+      avant.disabled = !i; apres.disabled = i === cartes.length - 1; hier.disabled = !c.veille;
+      hier.className = "large" + (vieille ? " on" : ""); hier.setAttribute("aria-pressed", String(!!vieille));
+      sauts.forEach(s => { s.b.classList.toggle("on", s.k === i); });
+    }
+    zone.replaceChildren(img, avant, apres, titre, el("span", { class: "credit" }, "© Crown copyright, Met Office"));
+    pied.replaceChildren(...sauts.map(s => s.b), hier); voir(ici);
+  }).catch(e => { zone.replaceChildren(el("div", { class: "vide" }, "Cartes du Met Office indisponibles : " + e.message)); pied.replaceChildren(); });
+  return pied;
+}
+
+// ---------- pilote ----------
+let VOL = null, erreurVol = null, pilote = "evolution";
+async function chargerVol() {
+  const l = lieu();
+  try { const v = await api(`vol?lat=${l.lat}&lon=${l.lon}`); if (l !== lieu()) return; VOL = v; erreurVol = null; }
+  catch (e) { erreurVol = e instanceof TypeError ? "pas de réponse" : e.message; }
+  if (vue === "meteo" && sousVue === "pilote" && $("dessus").hidden && $("veille").hidden) dessiner();
+}
+function vuePilote() {
+  const choix = { evolution: "Évolution", voile: "Vol à voile", metar: "METAR et TAF", liens: "Mes applis" };
+  const barre = el("div", { class: "barre onglets" }, Object.entries(choix).map(([k, n]) => el("button", { class: k === pilote ? "on" : "", "aria-pressed": k === pilote, clic: () => { pilote = k; dessiner(); } }, n)));
+  if (pilote === "liens") return [barre, vueLiens()];
+  if (!VOL || Date.now() - VOL.calcule > 20 * 60000) { if (!erreurVol) chargerVol(); if (!VOL) return [barre, el("div", { class: "vide" }, erreurVol ? el("div", {}, el("p", {}, "Analyse indisponible : " + erreurVol), el("button", { style: "margin-top:12px", clic: () => { erreurVol = null; dessiner(); } }, "Réessayer")) : "J'analyse la situation…")]; }
+  return [barre, ...({ evolution: vueEvolution, voile: vueVoile, metar: vueMetar }[pilote])()];
+}
+const virgule = (x, n) => nb(x, n);
+function ligneTable(nom, cellules) { return el("tr", {}, el("th", { scope: "row" }, nom), cellules.map(c => el("td", {}, c))); }
+function vueEvolution() {
+  const S = VOL.etapes, nomme = e => e.h < 0 ? `il y a ${-e.h} h` : e.h === 0 ? "maintenant" : `+${e.h / 24} j`;
+  return [el("div", { class: "zone", tabindex: 0 }, el("table", { class: "evo" }, el("thead", {}, el("tr", {}, el("th"), S.map(e => el("th", { scope: "col" }, el("b", { style: "color:var(--texte)" }, nomme(e)), el("br"), fmt(e.t, { weekday: "short" }) + " " + hh(e.t))))),
+    el("tbody", {}, ligneTable("Situation", S.map(e => e.situation)), ligneTable("Pression", S.map((e, i) => el("b", {}, e.p + " hPa" + (i ? (e.p - S[i - 1].p >= 2 ? " ↗" : e.p - S[i - 1].p <= -2 ? " ↘" : " →") : "")))),
+      ligneTable("Flux (isobares)", S.map(e => e.flux ? `${e.flux.cap} ${e.flux.vent} km/h` : "–")), ligneTable("À 1 500 m", S.map(e => nb(e.t850) + "°")), ligneTable("Isotherme 0°", S.map(e => nb(e.iso0) + " m")), ligneTable("Pluie entre-temps", S.map(e => e.pluie == null ? "–" : virgule(e.pluie, 1) + " mm")))),
+    el("ul", { class: "texte" }, VOL.textes.map(x => el("li", {}, x))), el("p", { class: "petit doux", style: "margin-top:8px" }, "Analyse calculée automatiquement, à confronter aux cartes. Le flux est déduit des écarts de pression, pas mesuré."))];
+}
+const COULEUR_NOTE = { "nul": "doux", "faible": "texte", "moyen": "alerte", "bon": "ok", "très bon": "ok" };
+function vueVoile() {
+  const P = VOL.planeur, vent = v => v.v == null ? "–" : `${v.cap} ${v.v}`;
+  return [el("div", { class: "zone", tabindex: 0 }, el("table", { class: "evo" }, el("thead", {}, el("tr", {}, el("th"), P.map(p => el("th", { scope: "col" }, jourCourt(p.t + 43200000) === jourCourt(Date.now()) ? "auj." : jourCourt(p.t + 43200000))))),
+    el("tbody", {}, ligneTable("Thermiques", P.map(p => el("b", { style: `color:var(--${COULEUR_NOTE[p.note]})` }, p.note))), ligneTable("Ascendance w*", P.map(p => virgule(p.w, 1) + " m/s")), ligneTable("Créneau", P.map(p => p.de ? `${hh(p.de)} à ${hh(p.a)}` : "–")), ligneTable("Plafond (sol)", P.map(p => p.plafond == null ? "–" : nb(p.plafond) + " m")), ligneTable("Cumulus", P.map(p => p.cumulus == null ? "–" : p.cumulus ? "oui" : "thermiques bleus")),
+      ligneTable("Vent sol km/h", P.map(p => vent(p.sol))), ligneTable("Vent 1 500 m", P.map(p => vent(p.v1500))), ligneTable("Vent 3 000 m", P.map(p => vent(p.v3000))), ligneTable("Isotherme 0°", P.map(p => nb(p.iso0) + " m")), ligneTable("CAPE / LI", P.map(p => `${nb(p.cape)} / ${nb(p.li)}`)), ligneTable("À surveiller", P.map(p => p.alertes.length ? el("span", { class: "petit", style: "color:var(--alerte)" }, p.alertes.join(", ")) : "–")))),
+    el("p", { class: "petit doux", style: "margin-top:8px" }, "w* : force théorique de l'ascendance. Ton vario lira moins, car le planeur descend dans l'air. Calcul en un seul point, sans le relief : pour les Alpes, ouvre Pompes des Alpes."))];
+}
+function vueMetar() {
+  if (!VOL.metars.length) return [el("div", { class: "vide" }, AUTONOME ? el("div", {}, el("p", {}, "Sur le téléphone, les METAR s'ouvrent sur le site officiel."), el("a", { href: "https://aviation.meteo.fr/", target: "_blank", rel: "noopener", style: "color:var(--eau)" }, "Ouvrir Aeroweb")) : "Aucun aérodrome avec METAR à moins de 110 km.")];
+  return [el("div", { class: "zone", tabindex: 0 }, VOL.metars.map(m => { const age = Math.round((Date.now() - m.t) / 60000); return el("div", { class: "aero" }, el("div", { style: "display:flex;gap:10px;align-items:baseline" }, el("b", {}, m.code), el("span", {}, m.nom), el("span", { class: "doux petit", style: "margin-left:auto" + (age > 90 ? ";color:var(--alerte)" : "") }, `${m.km} km, il y a ${age} min`)),
+    el("div", { style: "font-size:15px" }, [m.vent ? "Vent " + m.vent : null, m.visi ? "visibilité " + m.visi : null, m.plafond != null ? "plafond " + nb(m.plafond) + " ft" : "pas de plafond", m.qnh ? "QNH " + m.qnh : null].filter(Boolean).join("  ·  ")), el("code", {}, m.metar + (m.taf ? "\n" + m.taf : ""))); }),
+    el("p", { class: "petit doux" }, "Source : NOAA. Pour voler, consulte le dossier officiel (Aeroweb) et les NOTAM."))];
+}
+const LIENS = [["Pompes des Alpes", "Ton appli : pompes, plafonds et rejeu des vols", "https://ethan74-web.github.io/pompes-alpes/"], ["XC Therm", "Se connecte avec ton compte, sur ton appareil", "https://xctherm.com/"], ["Aeroweb", "Dossier météo officiel de Météo-France", "https://aviation.meteo.fr/"], ["SOFIA Briefing", "NOTAM et préparation du vol", "https://sofia-briefing.aviation-civile.gouv.fr/"], ["Keraunos", "Foudre et radar", "https://www.keraunos.org/"], ["Vigilance", "Carte officielle de Météo-France", "https://vigilance.meteofrance.fr/"]];
+function vueLiens() {
+  return el("div", { class: "zone" }, el("div", { class: "choix", style: "grid-template-columns:1fr 1fr" }, LIENS.map(([n, d, u]) => el("button", { style: "min-height:74px", clic: () => ouvrirDessus(n, [el("div", { class: "qr" }, qr(u, 300), el("div", { style: "display:grid;gap:14px" }, el("p", {}, d + "."), el("p", { class: "doux" }, "Scanne le code avec ton téléphone, ou ouvre l'appli ici :"), el("a", { href: u, target: "_blank", rel: "noopener", style: "color:var(--eau);font-size:18px" }, "Ouvrir " + n)))]) }, el("b", {}, n), el("br"), el("span", { class: "petit doux" }, d)))));
+}
+// Barre commune aux images animées : lecture, curseur, heure affichée
+function animer(pied, n, voir, texte) {
+  let i = n - 1, minuterie = null;
+  const curseur = el("input", { type: "range", min: 0, max: n - 1, value: i, "aria-label": "Heure de l'image", style: "flex:1;height:44px;accent-color:var(--soleil)" });
+  const aller = k => { i = k; curseur.value = k; voir(k); };
+  const jouer = el("button", { clic: () => { if (minuterie) { clearInterval(minuterie); minuterie = null; jouer.textContent = "▶ Animer"; } else { minuterie = setInterval(() => aller((i + 1) % n), 800); jouer.textContent = "❚❚ Pause"; } } }, "▶ Animer");
+  curseur.addEventListener("input", () => aller(Number(curseur.value)));
+  nettoyages.push(() => clearInterval(minuterie));
+  pied.replaceChildren(jouer, curseur, el("span", { class: "doux petit" }, texte)); aller(i);
+}
+const ilYA = t => `${hm(t)}, il y a ${Math.max(0, Math.round((Date.now() - t) / 60000))} min`;
+function carteRadar(zone) {
+  const pied = el("div", { class: "barre" }, el("span", { class: "doux" }, "Chargement du radar…"));
+  fetch("https://api.rainviewer.com/public/weather-maps.json").then(r => r.json()).then(d => {
+    const images = d.radar.past.slice(-7), Z = 7, l = lieu(), n = 2 ** Z, larg = zone.clientWidth, haut = zone.clientHeight;
+    if (!larg) return;                                       // l'écran a changé entre-temps
+    const s = Math.sin(l.lat * Math.PI / 180), px = (l.lon + 180) / 360 * n * 256 - larg / 2, py = (.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n * 256 - haut / 2;
+    const couche = (cls, url) => { const c = el("div", { class: cls }); for (let x = Math.floor(px / 256); x * 256 < px + larg; x++) for (let y = Math.max(0, Math.floor(py / 256)); y * 256 < py + haut && y < n; y++) c.append(el("img", { class: "tuile", alt: "", src: url(((x % n) + n) % n, y), style: `left:${Math.round(x * 256 - px)}px;top:${Math.round(y * 256 - py)}px` })); return c; };
+    const couches = images.map(f => couche("pluie", (x, y) => `${d.host}${f.path}/256/${Z}/${x}/${y}/2/1_1.png`)), leg = el("span", { class: "legende" });
+    zone.replaceChildren(couche("fonds", (x, y) => `https://tile.openstreetmap.org/${Z}/${x}/${y}.png`), ...couches, el("i", { class: "pin" }), leg, el("span", { class: "credit" }, "Radar : RainViewer. Fond : © OpenStreetMap"));
+    animer(pied, images.length, k => { couches.forEach((c, j) => { c.style.visibility = j === k ? "visible" : "hidden"; }); leg.textContent = ilYA(images[k].time * 1000); }, "Dernière heure");
+  }).catch(() => { zone.replaceChildren(el("div", { class: "vide" }, "Radar indisponible pour le moment.")); pied.replaceChildren(); });
+  return pied;
+}
+function carteSatellite(zone) {
+  const pied = el("div", { class: "barre" }), l = lieu(), pas = 1800000, dernier = Math.floor((Date.now() - 2400000) / 600000) * 600000;
+  const heures = [5, 4, 3, 2, 1, 0].map(k => dernier - k * pas), dlat = 6, dlon = dlat * 2.1 / Math.cos(l.lat * Math.PI / 180);
+  const url = t => `https://view.eumetsat.int/geoserver/wms?service=WMS&version=1.1.1&request=GetMap&layers=mtg_fd:rgb_geocolour,backgrounds:ne_10m_coastline,backgrounds:ne_boundary_lines_land&styles=&srs=EPSG:4326&bbox=${(l.lon - dlon).toFixed(2)},${(l.lat - dlat).toFixed(2)},${(l.lon + dlon).toFixed(2)},${(l.lat + dlat).toFixed(2)}&width=700&height=333&format=image/jpeg&time=${new Date(t).toISOString()}`;
+  const images = heures.map(t => el("img", { class: "sat", alt: "Image satellite", src: url(t), style: "position:absolute;inset:0" })), leg = el("span", { class: "legende" });
+  images.forEach((im, k) => { im.onerror = () => { im.dataset.vide = "1"; if (im.style.visibility !== "hidden") leg.textContent = hm(heures[k]) + " : image manquante"; }; });
+  zone.append(...images, el("i", { class: "pin" }), leg, el("span", { class: "credit" }, "© EUMETSAT. La nuit, les villes apparaissent en jaune"));
+  animer(pied, images.length, k => { images.forEach((im, j) => { im.style.visibility = j === k ? "visible" : "hidden"; }); leg.textContent = images[k].dataset.vide ? hm(heures[k]) + " : image manquante" : ilYA(heures[k]); }, "2 h 30 d'images");
+  return pied;
+}
+
+// ---------- repas ----------
+const recette = id => RECETTES.find(r => r.id === id);
+const personnes = n => n + (n > 1 ? " personnes" : " personne");
+function stepper(valeur, changer) {
+  const b = el("b", {}, personnes(valeur));
+  const bouge = d => { valeur = Math.max(1, Math.min(12, valeur + d)); b.textContent = personnes(valeur); changer(valeur); };
+  return el("div", { class: "stepper" }, el("button", { "aria-label": "Une personne de moins", clic: () => bouge(-1) }, "−"), b, el("button", { "aria-label": "Une personne de plus", clic: () => bouge(1) }, "+"));
+}
+function vueRepas() {
+  const proposer = () => {
+    const reste = RECETTES.filter(r => !Object.values(E.repas).some(x => x.id === r.id)).map(r => [Math.random(), r.id]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    for (let j = 0; j < 7; j++) for (const q of ["midi", "soir"]) { const c = j + "-" + q; if (!E.repas[c] && reste.length) E.repas[c] = { id: reste.pop(), personnes: E.personnes }; }
+    garder(); dessiner();
+  };
+  const aujourdhui = (new Date().getDay() + 6) % 7, nombre = Object.keys(E.repas).length;
+  return [el("div", { class: "barre" }, stepper(E.personnes, v => { const avant = E.personnes; E.personnes = v; for (const r of Object.values(E.repas)) if (r.personnes === avant) r.personnes = v; garder(); dessiner(); }),
+    el("button", { class: "on pousse", disabled: nombre === 14, clic: proposer }, "Compléter la semaine"), el("button", { disabled: !nombre, clic: () => confirmer("Vider tous les repas de la semaine ?", () => { E.repas = {}; garder(); dessiner(); }) }, "Vider")),
+    el("div", { class: "zone", style: "overflow:hidden" }, el("div", { class: "semaine" }, JOURS.map((j, i) => el("h3", { style: i === aujourdhui ? "color:var(--soleil)" : null }, i === aujourdhui ? "Auj." : j.slice(0, 3))),
+      ["midi", "soir"].map(q => JOURS.map((j, i) => { const r = E.repas[i + "-" + q], R = r && recette(r.id); return el("button", { class: R ? "plein" : "", "aria-label": `${j} ${q} : ${R ? R.nom : "vide"}`, clic: () => choisir(i, q) }, el("span", { class: "doux petit" }, q), R ? el("span", {}, R.nom) : el("span", { class: "doux", style: "font-size:24px" }, "+"), R && r.personnes !== E.personnes ? el("span", { class: "petit", style: "color:var(--soleil)" }, personnes(r.personnes)) : null); }))))];
+}
+function choisir(j, q) {
+  const cle = j + "-" + q, r = E.repas[cle]; let n = r ? r.personnes : E.personnes;
+  ouvrirDessus(`${JOURS[j]} ${q}`, [el("div", { class: "barre" }, stepper(n, v => { n = v; if (E.repas[cle]) { E.repas[cle].personnes = v; garder(); } }), r ? el("button", { class: "pousse", clic: () => { delete E.repas[cle]; garder(); fermerDessus(); dessiner(); } }, "Retirer ce repas") : null),
+    el("div", { class: "zone" }, el("div", { class: "choix" }, RECETTES.map(R => el("button", { class: r && r.id === R.id ? "on" : "", clic: () => { E.repas[cle] = { id: R.id, personnes: n }; garder(); fermerDessus(); dessiner(); } }, R.nom, el("br"), el("span", { class: "petit", style: "opacity:.8" }, R.minutes + " min")))))]);
+}
+
+// ---------- courses ----------
+function quantite(q, unite) {
+  if (unite === "piece") return "× " + Math.ceil(q - 1e-9);
+  const v = Math.ceil((q - 1e-9) / 10) * 10, [petit, grand] = unite === "g" ? ["g", "kg"] : ["ml", "l"];
+  return v >= 1000 ? (v / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " " + grand : v + " " + petit;
+}
+function listeCourses() {
+  const total = new Map();
+  for (const r of Object.values(E.repas)) for (const ing of (recette(r.id) || { ingredients: [] }).ingredients) {
+    const k = ing.nom + "|" + ing.unite, t = total.get(k) || { nom: ing.nom, unite: ing.unite, rayon: ing.rayon, q: 0 };
+    t.q += ing.quantite * r.personnes; total.set(k, t);
+  }
+  const liste = [...total.values()].map(t => ({ nom: t.nom, rayon: t.rayon, quantite: quantite(t.q, t.unite) }));
+  for (const a of E.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: a.rayon, quantite: "" });
+  return liste;
+}
+const RAYONS = ["Fruits et légumes", "Boucherie et poisson", "Frais", "Épicerie", "Surgelés", "Petit-déjeuner", "Maison", "Autres"];
+function parRayon(liste) { return [...new Set([...RAYONS, ...liste.map(x => x.rayon)])].map(n => [n, liste.filter(x => x.rayon === n).sort((a, b) => a.nom.localeCompare(b.nom, "fr"))]).filter(x => x[1].length); }
+function vueCourses() {
+  const liste = listeCourses(), reste = liste.filter(x => !E.coches.includes(x.nom));
+  const barre = el("div", { class: "barre" }, el("h1", { style: "flex:1" }, !liste.length ? "Courses" : reste.length ? `${reste.length} à acheter` : "Tout est acheté"), el("button", { clic: ajouter }, "+ Ajouter"), el("button", { disabled: !liste.length, clic: () => confirmer("Recommencer la liste ? Les articles ajoutés à la main et les coches seront effacés. Les repas restent.", () => { E.ajouts = []; E.coches = []; garder(); dessiner(); }) }, "Nouvelle liste"), el("button", { class: "on", disabled: !reste.length, clic: () => exporter(reste) }, AUTONOME ? "Partager" : "Vers le téléphone"));
+  if (!liste.length) return [barre, el("div", { class: "vide" }, "Rien à acheter pour l'instant. Choisis des repas, ou ajoute un article.")];
+  const basculer = x => { const haut = VUE.querySelector(".zone").scrollTop; E.coches = E.coches.includes(x.nom) ? E.coches.filter(y => y !== x.nom) : [...E.coches, x.nom]; garder(); dessiner(); VUE.querySelector(".zone").scrollTop = haut; };
+  return [barre, el("div", { class: "zone" }, el("div", { class: "liste" }, parRayon(liste).map(([n, l]) => el("section", {}, el("h2", {}, n), l.map(x => { const fait = E.coches.includes(x.nom); return el("button", { class: fait ? "fait" : "", role: "checkbox", "aria-checked": fait, clic: () => basculer(x) }, el("span", { class: "case" }, fait ? "✓" : ""), el("span", { class: "nom" }, x.nom), el("span", { class: "doux" }, x.quantite)); })))))];
+}
+function ajouter() {
+  const champ = el("input", { type: "text", placeholder: "Autre article…", maxlength: 60, "aria-label": "Autre article" }), corps = el("div", { class: "zone" });
+  const basculer = (nom, rayon) => { const i = E.ajouts.findIndex(a => a.nom === nom); if (i >= 0) E.ajouts.splice(i, 1); else { E.ajouts.push({ nom, rayon }); E.coches = E.coches.filter(x => x !== nom); } garder(); remplir(); };
+  const libre = () => { const n = majuscule(champ.value.trim()); if (!n) return; champ.value = ""; if (!E.ajouts.some(a => a.nom.toLowerCase() === n.toLowerCase())) basculer(n, "Autres"); };
+  function remplir() {
+    const haut = corps.scrollTop, connus = Object.values(CATALOGUE).flat(), autres = E.ajouts.filter(a => !connus.includes(a.nom));
+    const puce = (n, r) => { const on = E.ajouts.some(a => a.nom === n); return el("button", { class: on ? "on" : "", "aria-pressed": on, clic: () => basculer(n, r) }, n); };
+    corps.replaceChildren(...(autres.length ? [el("h2", {}, "Mes articles"), el("div", { class: "puces" }, autres.map(a => puce(a.nom, a.rayon)))] : []), ...Object.entries(CATALOGUE).flatMap(([r, l]) => [el("h2", {}, r), el("div", { class: "puces" }, l.map(n => puce(n, r)))]));
+    corps.scrollTop = haut;
+  }
+  champ.addEventListener("keydown", e => { if (e.key === "Enter") libre(); });
+  remplir(); ouvrirDessus("Ajouter à la liste", [el("div", { class: "barre" }, champ, el("button", { clic: libre }, "Ajouter")), corps], "Terminé");
+}
+function qr(texte, taille) {
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+  const q = qrcode(0, "L"); q.addData(texte); q.make();
+  const n = q.getModuleCount(); let d = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1z`;
+  return el("span", { svg: `<svg viewBox="0 0 ${n + 8} ${n + 8}" ${taille ? `style="width:${taille}px;height:${taille}px"` : ""} shape-rendering="crispEdges" role="img" aria-label="QR code"><path d="${d}" fill="#000"/></svg>` });
+}
+// Un QR trop dense se lit mal : on coupe la liste en plusieurs codes si besoin
+function pagesListe(liste) {
+  const lignes = ["COURSES"], octets = s => new TextEncoder().encode(s).length;
+  for (const [r, l] of parRayon(liste)) lignes.push("", r.toUpperCase(), ...l.map(x => "- " + x.nom + (x.quantite ? " " + x.quantite : "")));
+  const pages = [lignes[0]];
+  for (const l of lignes.slice(1)) { const k = pages.length - 1; if (octets(pages[k] + "\n" + l) > 600) pages.push(l); else pages[k] += "\n" + l; }
+  return { texte: lignes.join("\n"), pages };
+}
+function exporter(liste) {
+  const { texte, pages } = pagesListe(liste); let i = 0; const corps = el("div", { class: "qr" });
+  const voir = () => corps.replaceChildren(qr(pages[i]), el("div", { style: "display:grid;gap:14px" }, el("h1", {}, pages.length > 1 ? `Code ${i + 1} sur ${pages.length}` : "Scanne la liste"), el("p", {}, "Vise ce code avec l'appareil photo du téléphone : la liste s'affiche en texte, à copier dans tes notes."), el("p", { class: "doux petit" }, "Rien ne passe par Internet : la liste est dans l'image."),
+    navigator.share ? el("button", { class: "on", clic: () => navigator.share({ text: texte }).catch(() => {}) }, "Partager la liste") : null,
+    pages.length > 1 ? el("div", { class: "barre" }, el("button", { disabled: !i, "aria-label": "Code précédent", clic: () => { i--; voir(); } }, "◀"), el("button", { class: "on", disabled: i === pages.length - 1, clic: () => { i++; voir(); } }, "Code suivant ▶")) : null,
+    el("button", { clic: () => navigator.clipboard.writeText(texte).then(() => dire("Liste copiée"), () => dire("Copie refusée par le navigateur")) }, "Copier le texte")));
+  voir(); ouvrirDessus("Vers le téléphone", [corps]);
+}
+
+// ---------- lieu ----------
+function vueLieu() {
+  const champ = el("input", { type: "text", placeholder: "Chercher une ville…", "aria-label": "Chercher une ville", maxlength: 60 }), resultats = el("div", { class: "choix", style: "grid-template-columns:1fr 1fr" });
+  const changer = i => { E.lieu = i; METEO = null; VOL = null; jourChoisi = 0; garder(); dessiner(); chargerMeteo(); };
+  const prendre = v => {
+    let i = E.lieux.findIndex(l => Math.abs(l.lat - v.lat) < .01 && Math.abs(l.lon - v.lon) < .01);
+    if (i < 0) { if (E.lieux.length >= 8) { dire("8 lieux au maximum : retires-en un"); return; } i = E.lieux.push({ nom: v.nom, lat: v.lat, lon: v.lon, tz: v.tz, dep: v.dep }) - 1; }
+    changer(i);
+  };
+  let t; const chercher = async () => {
+    const q = champ.value.trim(); if (q.length < 2) { resultats.replaceChildren(); return; }
+    try { const r = await api("villes?q=" + encodeURIComponent(q)); if (q !== champ.value.trim()) return;
+      resultats.replaceChildren(...(r.length ? r.map(v => el("button", { clic: () => prendre(v) }, el("b", {}, v.nom), el("br"), el("span", { class: "petit doux" }, v.detail))) : [el("p", { class: "doux" }, "Aucune ville trouvée.")]));
+    } catch (e) { resultats.replaceChildren(el("p", {}, "Recherche impossible pour le moment.")); } };
+  champ.addEventListener("input", () => { clearTimeout(t); t = setTimeout(chercher, 350); });
+  return [el("h1", {}, "Lieu de la météo"), el("div", { class: "puces", style: "margin:0" }, E.lieux.map((l, i) => el("span", { style: "display:flex;gap:2px" }, el("button", { class: i === E.lieu ? "on" : "", "aria-pressed": i === E.lieu, clic: () => changer(i) }, l.nom), E.lieux.length > 1 ? el("button", { "aria-label": "Retirer " + l.nom, style: "padding:0 12px", clic: () => { const actuel = lieu(); E.lieux.splice(i, 1); changer(Math.max(0, E.lieux.indexOf(actuel))); } }, "✕") : null))),
+    el("div", { class: "barre" }, champ), el("div", { class: "zone" }, resultats)];
+}
+
+// ---------- fenêtres ----------
+function ouvrirDessus(titre, contenu, fermer = "Fermer") { $("dessus").replaceChildren(el("div", { class: "barre" }, el("h1", { style: "flex:1" }, titre), el("button", { clic: () => { fermerDessus(); dessiner(); } }, fermer)), ...contenu); $("dessus").hidden = false; }
+function fermerDessus() { $("dessus").hidden = true; $("dessus").replaceChildren(); }
+function confirmer(question, oui) { ouvrirDessus("Confirmer", [el("div", { class: "vide" }, el("div", { style: "display:grid;gap:20px;justify-items:center" }, el("p", { style: "font-size:20px;color:var(--texte);max-width:520px" }, question), el("button", { class: "on", clic: () => { fermerDessus(); oui(); } }, "Oui, continuer")))], "Annuler"); }
+
+// ---------- veille ----------
+let diapo = 0, defile = null, pressions = null;
+function diapos() {
+  const D = [() => {
+    const m = METEO && METEO.heures.filter(h => h.t <= Date.now()).pop();
+    return [bandeauVigilance(), el("div", { style: "display:flex;justify-content:space-between;align-items:center;margin-top:8px" }, el("div", {}, el("div", { class: "gros", id: "horloge" }, hm(Date.now())), el("p", { style: "font-size:24px;margin-top:8px" }, majuscule(fmt(Date.now(), { weekday: "long", day: "numeric", month: "long" })))), m ? el("div", { class: "grand", style: "display:grid;justify-items:center" }, icone(m.code, m.jour), el("span", { style: "font-size:50px;font-weight:300;line-height:1.1" }, nb(m.temp) + "°"), el("span", { class: "doux" }, "Humidité " + nb(m.hum) + " %")) : null),
+      METEO ? el("div", { class: "mini", style: "margin-top:28px" }, METEO.heures.filter(h => h.t > Date.now()).filter((h, i) => i % 2 === 0).slice(0, 7).map(h => el("div", {}, el("span", { class: "doux" }, hh(h.t)), icone(h.code, h.jour), el("b", {}, nb(h.temp) + "°")))) : el("p", { class: "doux", style: "margin-top:28px" }, erreurMeteo ? "Météo indisponible" : "Je récupère la météo…")].filter(Boolean);
+  }];
+  if (METEO && METEO.nuit.heures.length) D.push(() => [el("h1", {}, "Cette nuit à " + lieu().nom), cartesNuit(), el("div", { style: "margin-top:28px" }, frise())]);
+  if (METEO) D.push(() => [el("h1", {}, "Les 7 prochains jours"), el("div", { class: "mini" }, METEO.jours.map((d, i) => { const [t, k] = verdict(METEO.fiabilite[i]); return el("div", { style: "gap:9px" }, el("span", { class: "doux" }, i ? jourCourt(d.t + 43200000) : "auj."), icone(d.code), el("b", { style: "font-size:24px" }, nb(d.max) + "°"), el("span", { class: "doux" }, nb(d.min) + "°"), el("span", { style: "color:var(--eau)" }, d.pluie > 0 ? nb(d.pluie, 1) + " mm" : "sec"), el("span", { class: "petit", style: "color:" + k }, t)); })), el("p", { class: "doux petit", style: "margin-top:22px" }, `Fiable : au moins ${E.seuil} % des modèles concordent.`)]);
+  if (pressions) D.push(() => [el("div", { class: "carte", style: "margin:-8px 0 10px" }, el("img", { class: "pression", alt: "Carte de pression du Met Office", src: pressions[plusProche(pressions, Date.now())].url }), el("span", { class: "credit" }, "© Crown copyright, Met Office")), el("p", {}, "Pression de surface, " + fmt(pressions[plusProche(pressions, Date.now())].t, { weekday: "long" }) + " à " + hh(pressions[plusProche(pressions, Date.now())].t))]);
+  return D;
+}
+function montrerVeille(k) {
+  const V = $("veille");
+  if (V.hidden) {
+    fermerDessus(); nettoyages.forEach(f => f()); nettoyages = []; VUE.replaceChildren(); V.hidden = false;
+    clearInterval(defile); defile = setInterval(() => montrerVeille(diapo + 1), 12000);
+    api("pression").then(p => { pressions = p.cartes; }).catch(() => {});
+  }
+  const D = diapos(); if (k != null) diapo = k; diapo %= D.length;
+  V.replaceChildren(...D[diapo](), el("div", { class: "bas" }, el("span", { class: "doux petit" }, "Touche l'écran pour revenir au menu"), el("span", { class: "points" }, D.map((_, i) => el("i", { class: i === diapo ? "on" : "" })))));
+}
+$("veille").addEventListener("click", () => { $("veille").hidden = true; clearInterval(defile); dessiner(); activite(); });
+setInterval(() => { const h = $("horloge"); if (h && !$("veille").hidden) h.textContent = hm(Date.now()); }, 1000);
+let repos; function activite() { clearTimeout(repos); repos = setTimeout(() => { if ($("veille").hidden && !AUTONOME) montrerVeille(0); }, 120000); }
+for (const t of ["pointerdown", "keydown", "wheel"]) addEventListener(t, activite, { passive: true });
+
+// ---------- démarrage ----------
+const force800 = new URLSearchParams(location.search).has("plein");
+function ajuster() { const plein = force800 || AUTONOME || innerHeight < 500; document.body.classList.toggle("plein", plein); const [w, h] = plein ? [800, 480] : [840, 520]; $("cadre").style.transform = `translate(-50%,-50%) scale(${Math.min(innerWidth / w, innerHeight / h, plein ? 9 : 1.6)})`; }
+addEventListener("resize", ajuster); ajuster();
+(async () => {
+  try { const d = await api("etat"); E = d.etat; RECETTES = d.recettes; CATALOGUE = d.catalogue; }
+  catch (e) { VUE.replaceChildren(el("div", { class: "vide" }, "L'écran ne peut pas démarrer : " + (e instanceof TypeError ? "Node-RED ne répond pas" : e.message))); return; }
+  dessiner(); activite(); chargerMeteo();
+  // Rien n'est demandé tant que la page n'est pas visible : au retour, on rafraîchit si c'est trop vieux
+  const siUtile = () => { if (!document.hidden && (!METEO || Date.now() - METEO.calcule > 15 * 60000)) chargerMeteo(); };
+  setInterval(siUtile, 60000); document.addEventListener("visibilitychange", siUtile);
+})();
+</script>
+<script>if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");</script>
+</body>
+</html>
