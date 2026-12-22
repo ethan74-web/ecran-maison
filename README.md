@@ -2,7 +2,7 @@
 
 Repas de la semaine, liste de courses et météo détaillée, en une seule page sans serveur : https://ethan74-web.github.io/ecran-maison/
 
-- Repas et liste de courses selon le nombre de personnes. La liste, les recettes et les prix restent dans le navigateur.
+- Repas et liste de courses selon le nombre de personnes. La liste, les recettes et les prix restent dans le navigateur, sauf si le partage entre appareils est activé (réservé au propriétaire, par un broker MQTT chiffré).
 - Recettes modifiables, ou importées depuis un [Excel à remplir](https://ethan74-web.github.io/ecran-maison/recettes-modele.xlsx).
 - Comparaison des magasins proches, courses et essence. Ce sont des estimations, pas des prix relevés. La position, arrondie à 100 m environ, est alors envoyée aux services de carte.
 - Météo sur 24 heures, 7 et 14 jours, accord entre 11 modèles, ciel de la nuit, air et pollens.

@@ -95,7 +95,7 @@ svg text{fill:var(--doux);font-size:12px}
 .choix{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .choix button{min-height:56px;padding:6px 8px;background:var(--s1);font-size:15px}.choix button.on{background:var(--soleil)}
 .puces{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
-input[type=text]{height:44px;border-radius:10px;border:1px solid var(--trait);background:var(--s1);padding:0 12px;flex:1;min-width:0;user-select:text}
+input[type=text],input[type=password]{height:44px;border-radius:10px;border:1px solid var(--trait);background:var(--s1);padding:0 12px;flex:1;min-width:0;user-select:text}
 #dessus{position:absolute;inset:0;background:var(--fond);padding:12px 14px;display:flex;flex-direction:column;gap:10px;z-index:5}
 .qr{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center;flex:1;min-height:0}
 .qr svg{width:370px;height:370px;background:#fff;border-radius:8px;display:block}
@@ -335,6 +335,110 @@ function interpreterClasseur(feuilles, rayons) {
   }
   const bonnes = [...recettes.values()].filter(r => r.ingredients.length).map(({ pers, ...r }) => r);
   return { recettes: bonnes, produits, erreurs };
+}
+// ---------- partage de la liste entre appareils : comparer, fusionner (calculs purs) ----------
+// L'état partagé est mis à plat en petites cases [champ, clé, valeur]. Un changement = [champ, clé, valeur], une suppression = [champ, clé].
+// Le lieu de la météo n'est pas partagé : chaque appareil garde le sien.
+const PARTAGE_MAG = ["domicile", "rayon", "conso", "carburant", "arret", "nb"], PARTAGE_CHAMPS = ["personnes", "seuil", "repas", "perso", "coches", "ajouts", "produits", "plats", "magasins", "prix", "indices"];
+function aplatir(e) {
+  const m = new Map(), mettre = (c, k, v) => { if (v !== undefined) m.set(c + "\n" + k, v); }, g = e.magasins || {}, vus = {};
+  for (const c of ["personnes", "seuil"]) mettre(c, "", e[c]);
+  for (const c of ["repas", "perso"]) for (const [k, v] of Object.entries(e[c] || {})) mettre(c, k, v);
+  for (const n of e.coches || []) mettre("coches", n, 1);
+  for (const c of ["ajouts", "produits"]) for (const a of e[c] || []) mettre(c, a.nom, a);
+  for (const p of e.plats || []) { vus[p.id] = (vus[p.id] || 0) + 1; mettre("plats", p.id + "#" + vus[p.id], p.personnes); }
+  for (const k of PARTAGE_MAG) mettre("magasins", k, g[k]);
+  for (const c of ["prix", "indices"]) for (const [k, v] of Object.entries(g[c] || {})) mettre(c, k, v);
+  return m;
+}
+function reconstruire(m) {
+  const e = { repas: {}, coches: [], ajouts: [], plats: [], perso: {}, produits: [], magasins: { prix: {}, indices: {} } }, objet = v => v && typeof v === "object" && !Array.isArray(v);
+  for (const [cle, v] of m) {
+    const i = cle.indexOf("\n"), c = cle.slice(0, i), k = cle.slice(i + 1); if (k === "__proto__") continue;
+    if (c === "personnes" || c === "seuil") e[c] = v;
+    else if (c === "repas") { if (objet(v)) e.repas[k] = v; }
+    else if (c === "perso") { if (v === null || objet(v)) e.perso[k] = v; }
+    else if (c === "coches") e.coches.push(k);
+    else if (c === "ajouts" || c === "produits") { if (objet(v)) e[c].push({ ...v, nom: k }); }
+    else if (c === "plats") e.plats.push({ id: k.slice(0, k.lastIndexOf("#")), personnes: v });
+    else if (c === "magasins") { if (PARTAGE_MAG.includes(k)) e.magasins[k] = v; }
+    else if (c === "prix") { if (objet(v)) e.magasins.prix[k] = v; }
+    else if (c === "indices") e.magasins.indices[k] = v;
+  }
+  return e;
+}
+const extraire = e => reconstruire(aplatir(e));
+const canonique = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort((a, b) => a[0] < b[0] ? -1 : 1)) : x);
+function differences(avant, apres) {
+  const a = aplatir(avant), b = aplatir(apres), l = [], couper = k => { const i = k.indexOf("\n"); return [k.slice(0, i), k.slice(i + 1)]; };
+  for (const k of a.keys()) if (!b.has(k)) l.push(couper(k));
+  for (const [k, v] of b) if (!a.has(k) || canonique(a.get(k)) !== canonique(v)) l.push([...couper(k), v]);
+  return l;
+}
+const changementsValides = l => Array.isArray(l) && l.length <= 3000 && l.every(x => Array.isArray(x) && (x.length === 2 || x.length === 3) && PARTAGE_CHAMPS.includes(x[0]) && typeof x[1] === "string" && x[1].length <= 80);
+function appliquer(e, l) { const m = aplatir(e); for (const x of l) { const k = x[0] + "\n" + x[1]; if (x.length === 2) m.delete(k); else m.set(k, x[2]); } return reconstruire(m); }
+// ---------- liaison chiffrée avec Node-RED par le broker : petit client MQTT 3.1.1 sur WebSocket, sans bibliothèque ----------
+function creerMqtt({ url, nom, mdp, client, sujets, ouvert, recu, ferme }) {
+  const ws = new WebSocket(url, "mqtt"), enc = new TextEncoder(), dec = new TextDecoder(); ws.binaryType = "arraybuffer";
+  let tampon = new Uint8Array(0), pret = false, fini = false, entendu = Date.now(), raison = "";
+  const texte = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+  const paquet = (type, ...morceaux) => { const n = morceaux.reduce((s, m) => s + m.length, 0), tete = [type]; let r = n; do { let o = r % 128; r = Math.floor(r / 128); if (r) o |= 128; tete.push(o); } while (r); const p = new Uint8Array(tete.length + n); p.set(tete); let i = tete.length; for (const m of morceaux) { p.set(m, i); i += m.length; } ws.send(p); };
+  const fin = () => { if (fini) return; fini = true; pret = false; clearInterval(coeur); try { ws.close(); } catch { /* déjà fermé */ } ferme(raison); };
+  const coeur = setInterval(() => { if (Date.now() - entendu > 90000) fin(); else if (pret) paquet(0xC0); }, 30000);
+  ws.onopen = () => paquet(0x10, texte("MQTT"), [4, 0xC2, 0, 60], texte(client), texte(nom), texte(mdp));
+  ws.onerror = ws.onclose = fin;
+  ws.onmessage = m => {
+    entendu = Date.now(); const n = new Uint8Array(m.data), t = new Uint8Array(tampon.length + n.length); t.set(tampon); t.set(n, tampon.length); tampon = t;
+    for (;;) {
+      let i = 1, l = 0, f = 1, o; do { if (i >= tampon.length || i > 4) return; o = tampon[i++]; l += (o & 127) * f; f *= 128; } while (o & 128);
+      if (tampon.length < i + l) return;
+      const type = tampon[0], c = tampon.slice(i, i + l); tampon = tampon.slice(i + l);
+      if (type >> 4 === 2) { if (c[1]) { raison = c[1] === 4 || c[1] === 5 ? "refus" : "broker"; fin(); return; } paquet(0x82, [0, 1], ...sujets.flatMap(s => [texte(s), [0]])); }
+      else if (type >> 4 === 9) { if (c.slice(2).includes(128)) { raison = "droits"; fin(); return; } pret = true; ouvert(); }
+      else if (type >> 4 === 3) { const k = c[0] * 256 + c[1], q = (type >> 1) & 3; recu(dec.decode(c.slice(2, 2 + k)), dec.decode(c.slice(2 + k + (q ? 2 : 0)))); }
+    }
+  };
+  return { get pret() { return pret; }, publier: (sujet, contenu) => paquet(0x30, texte(sujet), enc.encode(contenu)), fermer: () => { if (pret) try { paquet(0xE0); } catch { /* coupé */ } fin(); } };
+}
+// Synchronise : envoie ce qui a changé ici, puis reprend l'état commun. lire/adopter : état de la page ; occupe : saisie en cours
+function creerPartage({ cfg, sauver, lire, adopter, occupe, statut }) {
+  const RACINE = "maison/ecran/", attente = new Map(), pause = ms => new Promise(r => setTimeout(r, ms));
+  let mqtt = null, n = Math.floor(Math.random() * 1e9),   // départ au hasard : deux onglets du même appareil ne confondent pas leurs réponses
+     enCours = false, encore = false, reprise, essais = 0, arrete = false, change;
+  const demander = (q, c) => new Promise((ok, non) => {
+    if (!mqtt || !mqtt.pret) return non(new Error("hors ligne"));
+    const i = ++n, t = setTimeout(() => { attente.delete(i); non(new Error("muet")); }, cfg.delai || 10000);
+    attente.set(i, m => { clearTimeout(t); attente.delete(i); ok(m); }); mqtt.publier(RACINE + "up/" + cfg.appareil, JSON.stringify(c === undefined ? { i, q } : { i, q, c }));
+  });
+  async function passe() {
+    const ops = differences(cfg.base, lire());
+    if (ops.length) {
+      let r; for (let k = 0; k < 6; k++) { r = await demander("action", { a: "patch", l: ops }); if (r.s !== 409) break; await pause(100 + Math.random() * 400); }   // 409 : un autre écran enregistrait au même instant
+      if (r.s !== 200) throw new Error((r.r && r.r.erreur) || "refusé");
+      cfg.base = appliquer(cfg.base, ops); cfg.v = -1; sauver(cfg);
+    }
+    if (occupe()) return;                                          // on relira à la fermeture de la fenêtre
+    const r = await demander("partage?v=" + cfg.v); if (r.s !== 200) throw new Error("lecture refusée");
+    if (r.r.memes || occupe()) return;
+    const local = differences(cfg.base, lire());                   // changé ici pendant l'échange
+    cfg.base = r.r.e; cfg.v = r.r.v; sauver(cfg); adopter(structuredClone(local.length ? appliquer(r.r.e, local) : r.r.e));   // copie : la page modifie ses listes sur place, la référence ne doit pas bouger
+    if (local.length) encore = true;
+  }
+  async function synchroniser() {
+    if (enCours) { encore = true; return; } if (!mqtt || !mqtt.pret) return;
+    enCours = true; clearTimeout(reprise);
+    try { do { encore = false; await passe(); } while (encore); statut("Partagé, à jour"); }
+    catch (e) { statut(e.message === "muet" ? "Node-RED ne répond pas (PC éteint ?). Tes changements partiront plus tard." : e.message === "hors ligne" ? "Hors connexion. Tes changements partiront plus tard." : "Partage en pause : " + e.message); if (!arrete) reprise = setTimeout(synchroniser, cfg.reprise || 60000); }
+    finally { enCours = false; }
+  }
+  function connecter() {
+    clearTimeout(reprise); if (arrete || mqtt) return; statut("Connexion…");
+    mqtt = creerMqtt({ url: cfg.url, nom: cfg.nom, mdp: cfg.mdp, client: "ecran-" + cfg.appareil + "-" + Math.random().toString(36).slice(2, 6), sujets: [RACINE + "down/" + cfg.appareil, RACINE + "version"],
+      ouvert: () => { essais = 0; synchroniser(); },
+      recu: (sujet, contenu) => { let m; try { m = JSON.parse(contenu); } catch { return; } if (sujet.endsWith("/version")) { if (m.v !== cfg.v) synchroniser(); } else if (attente.has(m.i)) attente.get(m.i)(m); },
+      ferme: raison => { mqtt = null; if (arrete) return; if (raison === "refus" || raison === "droits") { arrete = true; statut(raison === "refus" ? "Identifiant ou mot de passe refusé" : "Cet identifiant n'a pas les droits sur la liste"); return; } statut("Hors connexion. Tes changements partiront plus tard."); reprise = setTimeout(connecter, Math.min(300000, (cfg.reprise || 5000) * 2 ** essais++)); } });
+  }
+  return { connecter, synchroniser, changement: () => { clearTimeout(change); change = setTimeout(synchroniser, 300); }, dormir: () => { clearTimeout(reprise); const m = mqtt; if (m) { arrete = true; m.fermer(); arrete = false; mqtt = null; } }, arreter: () => { arrete = true; clearTimeout(reprise); clearTimeout(change); if (mqtt) mqtt.fermer(); mqtt = null; } };
 }
 </script>
 <script>
@@ -2896,12 +3000,54 @@ const vide = { v: 0, personnes: 2, repas: {}, coches: [], ajouts: [], plats: [],
     lieux: [{ nom: "Paris", lat: 48.853, lon: 2.349, tz: "Europe/Paris", dep: "Paris" }] };
 const lire = (f, defaut) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return defaut; } };
 const lireEtat = () => { const lu = Object.assign({}, vide, lire(FICHIER, {})); lu.magasins = Object.assign({}, MAG, lu.magasins); return lu; };
+// ---------- partage de la liste entre appareils : comparer, fusionner (calculs purs) ----------
+// L'état partagé est mis à plat en petites cases [champ, clé, valeur]. Un changement = [champ, clé, valeur], une suppression = [champ, clé].
+// Le lieu de la météo n'est pas partagé : chaque appareil garde le sien.
+const PARTAGE_MAG = ["domicile", "rayon", "conso", "carburant", "arret", "nb"], PARTAGE_CHAMPS = ["personnes", "seuil", "repas", "perso", "coches", "ajouts", "produits", "plats", "magasins", "prix", "indices"];
+function aplatir(e) {
+  const m = new Map(), mettre = (c, k, v) => { if (v !== undefined) m.set(c + "\n" + k, v); }, g = e.magasins || {}, vus = {};
+  for (const c of ["personnes", "seuil"]) mettre(c, "", e[c]);
+  for (const c of ["repas", "perso"]) for (const [k, v] of Object.entries(e[c] || {})) mettre(c, k, v);
+  for (const n of e.coches || []) mettre("coches", n, 1);
+  for (const c of ["ajouts", "produits"]) for (const a of e[c] || []) mettre(c, a.nom, a);
+  for (const p of e.plats || []) { vus[p.id] = (vus[p.id] || 0) + 1; mettre("plats", p.id + "#" + vus[p.id], p.personnes); }
+  for (const k of PARTAGE_MAG) mettre("magasins", k, g[k]);
+  for (const c of ["prix", "indices"]) for (const [k, v] of Object.entries(g[c] || {})) mettre(c, k, v);
+  return m;
+}
+function reconstruire(m) {
+  const e = { repas: {}, coches: [], ajouts: [], plats: [], perso: {}, produits: [], magasins: { prix: {}, indices: {} } }, objet = v => v && typeof v === "object" && !Array.isArray(v);
+  for (const [cle, v] of m) {
+    const i = cle.indexOf("\n"), c = cle.slice(0, i), k = cle.slice(i + 1); if (k === "__proto__") continue;
+    if (c === "personnes" || c === "seuil") e[c] = v;
+    else if (c === "repas") { if (objet(v)) e.repas[k] = v; }
+    else if (c === "perso") { if (v === null || objet(v)) e.perso[k] = v; }
+    else if (c === "coches") e.coches.push(k);
+    else if (c === "ajouts" || c === "produits") { if (objet(v)) e[c].push({ ...v, nom: k }); }
+    else if (c === "plats") e.plats.push({ id: k.slice(0, k.lastIndexOf("#")), personnes: v });
+    else if (c === "magasins") { if (PARTAGE_MAG.includes(k)) e.magasins[k] = v; }
+    else if (c === "prix") { if (objet(v)) e.magasins.prix[k] = v; }
+    else if (c === "indices") e.magasins.indices[k] = v;
+  }
+  return e;
+}
+const extraire = e => reconstruire(aplatir(e));
+const canonique = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort((a, b) => a[0] < b[0] ? -1 : 1)) : x);
+function differences(avant, apres) {
+  const a = aplatir(avant), b = aplatir(apres), l = [], couper = k => { const i = k.indexOf("\n"); return [k.slice(0, i), k.slice(i + 1)]; };
+  for (const k of a.keys()) if (!b.has(k)) l.push(couper(k));
+  for (const [k, v] of b) if (!a.has(k) || canonique(a.get(k)) !== canonique(v)) l.push([...couper(k), v]);
+  return l;
+}
+const changementsValides = l => Array.isArray(l) && l.length <= 3000 && l.every(x => Array.isArray(x) && (x.length === 2 || x.length === 3) && PARTAGE_CHAMPS.includes(x[0]) && typeof x[1] === "string" && x[1].length <= 80);
+function appliquer(e, l) { const m = aplatir(e); for (const x of l) { const k = x[0] + "\n" + x[1]; if (x.length === 2) m.delete(k); else m.set(k, x[2]); } return reconstruire(m); }
 msg.headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 
 if (msg.req.method === "GET") {
     const lu = lireEtat();
     // Un écran qui a déjà cette version ne reçoit presque rien
     if (msg.req.query && msg.req.query.v !== undefined && Number(msg.req.query.v) === lu.v) { msg.statusCode = 200; msg.payload = { v: lu.v, memes: true }; return msg; }
+    if (msg.req.query && msg.req.query.partage) { msg.statusCode = 200; msg.payload = { v: lu.v, e: extraire(lu) }; return msg; }
     const livre = lire(DOSSIER + "/recettes.json", null);
     msg.statusCode = livre ? 200 : 500;
     msg.payload = livre ? { etat: lu, recettes: livre.recettes, catalogue: livre.catalogue }
@@ -3385,7 +3531,7 @@ async function enregistrer() {
   clearTimeout(envoi); while (enCours) await enCours;
   if (!aEnvoyer) return; aEnvoyer = false;
   enCours = (async () => {
-    try { E.v = (await api("etat", E)).v; }
+    try { const r = await api("etat", E); E.v = r.v; if (PARTAGE) PARTAGE.changement(); }
     catch (e) {
       if (e.statut === 409) { await relire(); fermerDessus(); if ($("veille").hidden) dessiner(); dire("Modifié sur un autre écran entre-temps : refais ton dernier changement"); }
       else { aEnvoyer = true; dire("Pas encore enregistré : Node-RED ne répond pas"); }
@@ -3393,6 +3539,25 @@ async function enregistrer() {
   })().catch(() => {}); await enCours; enCours = null;
 }
 async function relire() { const d = await api("etat"); E = d.etat; BASE = d.recettes; CATALOGUE = d.catalogue; majRecettes(); }
+// Version en ligne : même liste sur tous les appareils, par le broker chiffré. L'identifiant est saisi sur l'appareil, jamais écrit dans la page
+const BROKER = "wss://y2011727.aka.eu-central-1.emqxsl.com:8084/mqtt"; let PARTAGE = null, etatPartage = "Partage désactivé";
+const configPartage = () => { try { return JSON.parse(localStorage.getItem("partage")); } catch { return null; } };
+function demarrerPartage() {
+  const cfg = AUTONOME && configPartage(); if (!cfg || PARTAGE) return;
+  PARTAGE = creerPartage({ cfg: { url: BROKER, ...cfg }, sauver: c => { if (PARTAGE) localStorage.setItem("partage", JSON.stringify(c)); }, lire: () => E, occupe: () => !$("dessus").hidden && !$("etat-partage"),
+    adopter: e => { E = { ...E, ...e, magasins: { ...E.magasins, ...e.magasins } }; majRecettes(); garder(); if ($("veille").hidden && $("dessus").hidden && vue !== "meteo") dessiner(); },
+    statut: s => { etatPartage = s; const z = $("etat-partage"); if (z) z.textContent = s; } });
+  PARTAGE.connecter();
+}
+function reglagesPartage() {
+  const cfg = configPartage(), nom = el("input", { type: "text", name: "username", autocomplete: "username", value: cfg ? cfg.nom : "tablette", maxlength: 60, "aria-label": "Identifiant" }), mdp = el("input", { type: "password", name: "password", autocomplete: "current-password", maxlength: 200, placeholder: "Mot de passe", "aria-label": "Mot de passe" });
+  const f = el("form", { class: "barre", action: "#" }, nom, mdp, el("button", { class: "on", type: "submit" }, cfg ? "Changer" : "Activer"));
+  f.addEventListener("submit", e => { e.preventDefault(); if (!nom.value.trim() || !mdp.value) return; if (PARTAGE) { PARTAGE.arreter(); PARTAGE = null; }
+    // Au premier branchement, seuls tes vrais changements partent, pas les valeurs par défaut
+    localStorage.setItem("partage", JSON.stringify({ nom: nom.value.trim(), mdp: mdp.value, appareil: (cfg && cfg.appareil) || crypto.randomUUID().slice(0, 13), base: (cfg && cfg.base) || { personnes: 2, seuil: 90, magasins: { domicile: null, rayon: 10, conso: 6.5, carburant: "e10", arret: 3, nb: 0 } }, v: -1 })); demarrerPartage(); reglagesPartage(); });
+  ouvrirDessus("Partager entre mes appareils", [el("div", { class: "zone" }, el("p", {}, "La même liste, les mêmes recettes et les mêmes prix sur la tablette, le téléphone et l'ordinateur. Chaque appareil garde sa copie si le réseau est coupé."), el("p", { style: "margin:10px 0" }, el("b", { id: "etat-partage" }, etatPartage)), f,
+    el("p", { class: "petit doux" }, "Le mot de passe reste dans ce navigateur. Les échanges sont chiffrés, mais l'hébergeur du broker pourrait techniquement lire la liste et l'adresse du domicile."), cfg ? el("div", { class: "barre" }, el("button", { clic: () => { if (PARTAGE) PARTAGE.arreter(); PARTAGE = null; localStorage.removeItem("partage"); etatPartage = "Partage désactivé"; reglagesPartage(); } }, "Arrêter le partage ici")) : null)]);
+}
 // Toutes les 10 s, une question minuscule : la version a-t-elle changé ? Jamais pendant une saisie
 async function synchroniser() {
   if (document.hidden || enCours) return;
@@ -3871,13 +4036,13 @@ function vueLieu() {
       resultats.replaceChildren(...(r.length ? r.map(v => el("button", { clic: () => prendre(v) }, el("b", {}, v.nom), el("br"), el("span", { class: "petit doux" }, v.detail))) : [el("p", { class: "doux" }, "Aucune ville trouvée.")]));
     } catch (e) { resultats.replaceChildren(el("p", {}, "Recherche impossible pour le moment.")); } };
   champ.addEventListener("input", () => { clearTimeout(t); t = setTimeout(chercher, 350); });
-  return [el("div", { class: "barre" }, el("h1", { style: "flex:1" }, "Lieu de la météo"), el("button", { class: pleinVoulu ? "on" : "", "data-plein": "1", "aria-pressed": pleinVoulu, clic: basculerPlein }, "Plein écran, toujours allumé")), el("div", { class: "puces", style: "margin:0" }, E.lieux.map((l, i) => el("span", { style: "display:flex;gap:2px" }, el("button", { class: i === E.lieu ? "on" : "", "aria-pressed": i === E.lieu, clic: () => changer(i) }, l.nom), E.lieux.length > 1 ? el("button", { "aria-label": "Retirer " + l.nom, style: "padding:0 12px", clic: () => { const actuel = lieu(); E.lieux.splice(i, 1); changer(Math.max(0, E.lieux.indexOf(actuel))); } }, "✕") : null))),
+  return [el("div", { class: "barre" }, el("h1", { style: "flex:1" }, "Lieu de la météo"), el("button", { class: pleinVoulu ? "on" : "", "data-plein": "1", "aria-pressed": pleinVoulu, clic: basculerPlein }, "Plein écran, toujours allumé"), AUTONOME ? el("button", { clic: reglagesPartage }, "Partage") : null), el("div", { class: "puces", style: "margin:0" }, E.lieux.map((l, i) => el("span", { style: "display:flex;gap:2px" }, el("button", { class: i === E.lieu ? "on" : "", "aria-pressed": i === E.lieu, clic: () => changer(i) }, l.nom), E.lieux.length > 1 ? el("button", { "aria-label": "Retirer " + l.nom, style: "padding:0 12px", clic: () => { const actuel = lieu(); E.lieux.splice(i, 1); changer(Math.max(0, E.lieux.indexOf(actuel))); } }, "✕") : null))),
     el("div", { class: "barre" }, champ), el("div", { class: "zone" }, resultats)];
 }
 
 // ---------- fenêtres ----------
 function ouvrirDessus(titre, contenu, fermer = "Fermer") { $("dessus").replaceChildren(el("div", { class: "barre" }, el("h1", { style: "flex:1" }, titre), el("button", { clic: () => { fermerDessus(); dessiner(); } }, fermer)), ...contenu); $("dessus").hidden = false; }
-function fermerDessus() { $("dessus").hidden = true; $("dessus").replaceChildren(); }
+function fermerDessus() { $("dessus").hidden = true; $("dessus").replaceChildren(); if (PARTAGE) PARTAGE.changement(); }
 function confirmer(question, oui) { ouvrirDessus("Confirmer", [el("div", { class: "vide" }, el("div", { style: "display:grid;gap:20px;justify-items:center" }, el("p", { style: "font-size:20px;color:var(--texte);max-width:520px" }, question), el("button", { class: "on", clic: () => { fermerDessus(); oui(); } }, "Oui, continuer")))], "Annuler"); }
 
 // ---------- veille ----------
@@ -3919,6 +4084,7 @@ addEventListener("resize", ajuster); ajuster();
   // Rien n'est demandé tant que la page n'est pas visible : au retour, on rafraîchit si c'est trop vieux
   const siUtile = () => { if (!document.hidden && (!METEO || Date.now() - METEO.calcule > 15 * 60000)) chargerMeteo(); };
   if (!AUTONOME) setInterval(synchroniser, 10000);
+  demarrerPartage(); let sommeil; document.addEventListener("visibilitychange", () => { if (!PARTAGE) return; clearTimeout(sommeil); if (document.hidden) sommeil = setTimeout(() => PARTAGE && PARTAGE.dormir(), 60000); else { PARTAGE.connecter(); PARTAGE.synchroniser(); } });
   eveil(); setInterval(siUtile, 60000); document.addEventListener("visibilitychange", siUtile);
 })();
 </script>
