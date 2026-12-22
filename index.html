@@ -95,6 +95,7 @@ svg text{fill:var(--doux);font-size:12px}
 .choix{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .choix button{min-height:56px;padding:6px 8px;background:var(--s1);font-size:15px}.choix button.on{background:var(--soleil)}
 .puces{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.mini{display:block;margin-top:2px;height:30px;max-width:100%;border:0;border-radius:8px;background:var(--s1);color:inherit;opacity:.75;font-size:13px;font-weight:400;text-align:left;text-align-last:left;padding:0 6px}
 input[type=text],input[type=password]{height:44px;border-radius:10px;border:1px solid var(--trait);background:var(--s1);padding:0 12px;flex:1;min-width:0;user-select:text}
 #dessus{position:absolute;inset:0;background:var(--fond);padding:12px 14px;display:flex;flex-direction:column;gap:10px;z-index:5}
 .qr{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center;flex:1;min-height:0}
@@ -157,24 +158,73 @@ function quantite(q, unite) {
 }
 // Les recettes changées sur l'écran sont gardées à part : recettes.json reste l'original. null = supprimée
 const fusionRecettes = (base, perso) => [...base.filter(r => !(r.id in perso)), ...Object.entries(perso).filter(x => x[1]).map(([id, r]) => ({ ...r, id }))].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+// Nombre de fautes entre deux mots (lettre en trop, manquante, changée ou inversée), abandonné au-delà de max
+function fautes(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return 99;
+  let avant = [], ligne = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) { n[j] = Math.min(ligne[j] + 1, n[j - 1] + 1, ligne[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) n[j] = Math.min(n[j], avant[j - 2] + 1); } avant = ligne; ligne = n; }
+  return ligne[b.length];
+}
+// ---------- rayon deviné d'après le nom ----------
+// Le premier mot reconnu décide (« yaourt aux fraises » : yaourt), l'expression la plus longue d'abord (« lait de coco » avant « lait »).
+const MOTS_RAYON = {
+  "Fruits et légumes": "abricot,ail,ananas,artichaut,asperge,aubergine,avocat,banane,basilic,batavia,betterave,blette,brocoli,butternut,carotte,cassis,céleri,cerise,champignon,châtaigne,chou,choucroute crue,ciboulette,citron,citrouille,clémentine,coing,concombre,coriandre,courge,courgette,cresson,crudité,échalote,endive,épinard,estragon,fenouil,fève,figue,fraise,framboise,fruit,fruit passion,gingembre,girolle,grenade,groseille,haricot vert,herbe fraîche,kaki,kiwi,laitue,légume,litchi,mâche,mandarine,mangue,marron,melon,menthe,mirabelle,mûre,myrtille,navet,nectarine,oignon,orange,oseille,pamplemousse,panais,papaye,pastèque,patate,patate douce,pêche,persil,petit pois,piment,poire,poireau,poivron,pomme,pomme terre,potimarron,potiron,prune,radis,raisin,rhubarbe,romarin,roquette,rutabaga,salade,salsifi,sauge,thym,tomate,topinambour,noix coco,fleur,sapin,pousse,germe soja,kumquat,igname,manioc,chayote",
+  "Boucherie et poisson": "agneau,andouillette,aiguillette,bar,bavette,bifteck,boeuf,boudin,boulette,brochette,cabillaud,caille,calamar,canard,chair saucisse,chipolata,chorizo,colin,côte porc,côtelette,crabe,crevette,cuisse poulet,daurade,dinde,diot,dorade,entrecôte,escalope,faux filet,filet mignon,foie,gambas,gigot,huître,joue,lapin,lieu noir,limande,lotte,maquereau,merguez,merlan,merlu,moule,mouton,onglet,paupiette,pintade,poisson,porc,poule,poulet,rôti,rumsteck,sardine,saucisse,saumon,seiche,sole,steak,steak haché,thon,tournedos,travers,truite,veau,viande,volaille,bacon,escargot,noix saint jacques,saint jacques,chapon,pierrade,paleron,jarret,poitrine,blanquette,homard,langouste,langoustine,bulot,crustacé,fruit mer,foie volaille,magret,confit canard,oie,rillon,bouquet crevette",
+  "Frais": "beurre,beaufort,bleu,blini,boursin,brie,bûche chèvre,burrata,camembert,cancoillotte,cantal,charcuterie,cheddar,chèvre,comté,coppa,coulommiers,crème,crème anglaise,crème dessert,crème fraîche,crème liquide,crottin,danette,dessert,emmental,entremets,époisses,faisselle,feta,flan,foie gras,fond tarte,fromage,gnocchi,gorgonzola,gouda,gruyère,guacamole,halloumi,houmous,jambon,kéfir,kiri,babybel,vache qui rit,philadelphia,st moret,lait,lait amande,lait avoine,lait soja,lard,lardon,levure fraîche,margarine,mascarpone,mimolette,morbier,mortadelle,mousse chocolat,mozzarella,munster,oeuf,île flottante,pancetta,parmesan,pâte brisée,pâte feuilletée,pâte filo,pâte fraîche,pâte pizza,pâte sablée,pâteviande,pecorino,petit suisse,pizza,quenelle,quiche,raclette,ravioli frais,raviole,reblochon,ricotta,rillette,riz lait,rosette,roquefort,saint nectaire,salade composée,salade piémontaise,salade pâte,salade riz,salami,sandwich,saucisson,saumon fumé,skyr,steak végétal,surimi,tarama,tartare,taboulé,tapenade,terrine,tiramisu,tofu,tomme,truite fumée,tzatziki,vacherin,viande grison,yaourt,yogourt,yahourt,activia,abondance,allumette lardon,mont or,falafel,nem,samoussa,sushi,maki,croque monsieur,tartiflette,hachis parmentier,knacki,crozet frais,bûche glacée,carotte râpée,céleri rémoulade,plat cuisiné,soupe fraîche,gaspacho,chantilly,caillé,cottage,serra,grana padano,pélardon,saint marcellin,saint félicien,picodon,persillé",
+  "Épicerie": "amande,anchois,apéritif,arachide,baguette,barre céréale,beurre cacahuète,biscuit,blé,bonbon,bouillon,boulgour,bretzel,cacahuète,cake,câpre,cannelle,caramel,cassoulet,chapelure,châtaigne boîte,chewing gum,chips,chocolat,chocolat lait,chocolat noir,compote,concentré tomate,conserve,cookie,coquillette,cornflour,cornichon,coulis,couscous,cracker,crème coco,crème marron,crêpe dentelle,croûton,cumin,curcuma,curry,datte,épice,farfalle,farine,fécule,flageolet,fleur sel,flocon avoine,fond veau,fruit sec,fumet,fusilli,galette,galette riz,galette sarrasin,gâteau,gaufre,gaufrette,gélatine,gressin,haricot,haricot blanc,haricot rouge,herbe provence,huile,ketchup,lait coco,lait concentré,lasagne,laurier,lentille,levure,linguine,macaroni,madeleine,maïs,maïzena,marron glacé,marshmallow,mayo,mayonnaise,miel,moutarde,muscade,noisette,noix,nougat,nouille,oignon frit,olive,origan,pain,panko,paprika,pâte,pâte amande,pâte curry,penne,pesto,petit beurre,petit pot,pignon,piment espelette,pistache,poivre,pois cassé,pois chiche,polenta,pop corn,popcorn,pruneau,pudding,purée,quinoa,raisin sec,ramen,ratatouille,ravioli,réglisse,riz,sablé,sardine boîte,sauce,sauce soja,sel,semoule,sésame,sirop agave,sirop érable,soja,soupe,spaghetti,speculoos,sucette,sucre,sucre glace,sucre vanillé,tabasco,tagliatelle,tahini,thon boîte,thon naturel,tomate concassée,tomate confite,tomate pelée,tomate séchée,tortilla,tortellini,vanille,velouté,vermicelle,vin blanc cuisine,vinaigre,vinaigrette,wasabi,wrap,barilla,panzani,haribo,kinder,oreo,granola biscuit,pringles,maggi,knorr,twix,snickers,mars,kitkat,carambar,graine,crozet,crêpe,bun,brioche burger,lait infantile,lait poudre,papillote,truffe chocolat,bûche noël,bûche,pain épice,calisson,pâte fruit,praline,dragée,tapioca,vinaigre cidre,vinaigre vin,truffe,épeautre,orge,sarrasin,chia,nori,feuille riz,galette roi",
+  "Surgelés": "bâtonnet glace,bâtonnet poisson,cône glace,cordon bleu,crème glacée,esquimau,frite,glace,glaçon,haricot beurre surgelé,légume wok,nugget,pizza surgelée,poêlée,poisson pané,pomme dauphine,pomme duchesse,pomme noisette,potatoes,sorbet,findus,magnum,mister freeze,crêpe surgelée",
+  "Petit-déjeuner": "biscotte,brioche,cacao,café,capsule,céréale,chicorée,chocolat chaud,chocolat poudre,confiture,cornflakes,corn flake,croissant,dosette,filtre café,gelée fruit,granola,infusion,marmelade,muesli,pain chocolat,pain grillé,pancake,pâte tartiner,tartine,thé,tisane,verveine,viennoiserie,nutella,nesquik,ricoré,nescafé,chocapic,kellogg,poulain",
+  "Boissons": "apéro anisé,armagnac,bière,boisson,calvados,champagne,cidre,coca,cognac,cola,crémant,eau,eau coco,eau gazeuse,gin,jus,kombucha,kir,limonade,liqueur,martini,mousseux,nectar,panaché,pastis,porto,prosecco,rhum,ricard,rosé,sangria,sirop,smoothie,soda,tequila,thé glacé,tonic,vin,vodka,whisky,volvic,cristaline,evian,vittel,contrex,hépar,badoit,perrier,pellegrino,quézac,orangina,schweppes,fanta,sprite,oasis,ice tea,icetea,lipton ice,tropicana,red bull,redbull,pepsi,heineken,leffe,pulco,teisseire,vin chaud,hydromel,génépi,chartreuse,spritz,apérol,crème cassis",
+  "Maison": "adoucissant,allumette,alu,aluminium,ampoule,anti calcaire,anti moustique,après shampoing,assouplissant,balai,bain bouche,barquette alu,bloc wc,bougie,brosse,brosse dent,canard wc,charbon,chiffon,coton,coton tige,couche,couteau jetable,crème hydratante,crème main,crème solaire,crème visage,croquette,déboucheur,démaquillant,dentifrice,déodorant,désinfectant,désodorisant,détachant,détartrant,détergent,eau javel,eau micellaire,engrais,éponge,essuie,film alimentaire,film étirable,gant,gel douche,gel hydroalcoolique,gobelet,graine oiseau,insecticide,javel,lait corps,lame rasoir,lessive,lingette,liquide rinçage,liquide vaisselle,litière,mousse raser,mouchoir,nettoyant,papier,papier cuisson,papier toilette,paille,pansement,pastille lave vaisselle,pâtée,pile,poubelle,pq,préservatif,produit vitre,rasoir,sac,sac congélation,sac poubelle,savon,sel lave vaisselle,sel régénérant,serpillière,serviette,shampoing,shampooing,sopalin,soin,tablette lave vaisselle,tampon,terreau,vinaigre ménager,vinaigre blanc,ajax,ariel,cif,colgate,harpic,nivea,paic,pampers,sanytol,whiskas,friskies,scotch,ruban adhésif,colle,balayette,vernis,bain moussant,vitamine,doliprane,paracétamol,médicament,thermomètre,masque,papier cadeau,guirlande,boule noël,clé usb,cartouche encre,stylo,cahier,enveloppe,timbre,pot fleur,fleur coton,huile massage,mug,assiette,verre jetable,cintre,cirage,parfum,maquillage,mascara,gel cheveu,laque,cure dent,démêlant,serviette hygiénique,gel wc,pierre argile,bicarbonate ménager,percarbonate,vinaigre alcool,litière chat"
+};
+const motsProduit = s => sansAccent(String(s ?? "").replace(/pâtés?(?!e)/gi, "pateviande")).split(/[^a-z0-9]+/).filter(m => m && !["de", "du", "des", "d", "la", "le", "les", "l", "a", "au", "aux", "en", "et", "pour", "bio"].includes(m)).map(m => m.length > 3 ? m.replace(/[sx]$/, "") : m);
+let motsRayon;
+function dicoRayon() {
+  if (motsRayon) return motsRayon; motsRayon = new Map();
+  for (const [r, l] of Object.entries(MOTS_RAYON)) for (const x of l.split(",")) motsRayon.set(motsProduit(x).join(" "), r);
+  return motsRayon;
+}
+// Rend un rayon, ou null si aucun mot n'est reconnu
+function devinerRayon(nom) {
+  const m = motsProduit(nom), dico = dicoRayon(), a = (...l) => l.some(x => m.includes(x)); let r = null;
+  if (/pour (chat|chien|chiot|chaton|oiseau|lapin)s?\b/.test(sansAccent(nom))) return "Maison";
+  for (let i = 0; i < m.length && !r; i++) for (let n = Math.min(3, m.length - i); n && !r; n--) r = dico.get(m.slice(i, i + n).join(" ")) || null;
+  if (!r) for (const t of m) if (t.length >= 5) {                    // faute de frappe : même première lettre, une ou deux erreurs
+    const max = t.length >= 8 ? 2 : 1; let mieux = max + 1; for (const [k, v] of dico) if (k[0] === t[0] && k.length >= 4 && !k.includes(" ")) { const f = fautes(t, k, max); if (f < mieux) { mieux = f; r = v; } } if (r) break;
+  }
+  if (r !== "Maison" && a("surgele", "surgelee", "congele", "congelee")) return "Surgelés";
+  if (["Fruits et légumes", "Boucherie et poisson"].includes(r) && a("boite", "conserve", "bocal", "poudre", "moulu", "sirop", "huile")) return "Épicerie";
+  if (r === "Fruits et légumes" && a("sec", "seche", "sechee", "deshydrate", "deshydratee")) return "Épicerie";
+  return r;
+}
+// Ta correction d'abord, puis tes recettes, puis le nom. En dernier, une correction faite sur un produit proche (« Bidule » pour « Bidule 500 g »)
+function rayonDe(nom, produits = [], recettes = []) {
+  const k = sansAccent(nom), connu = produits.find(p => sansAccent(p.nom) === k && RAYONS.includes(p.rayon) && p.rayon !== "Autres"); if (connu) return connu.rayon;
+  for (const r of recettes) for (const i of r.ingredients) if (sansAccent(i.nom) === k && RAYONS.includes(i.rayon) && i.rayon !== "Autres") return i.rayon;
+  const d = devinerRayon(nom); if (d) return d;
+  const m = motsProduit(nom), proche = produits.filter(p => p.rayon !== "Autres" && RAYONS.includes(p.rayon)).map(p => [motsProduit(p.nom), p.rayon]).filter(([l]) => l.length && l.every(x => m.includes(x))).sort((a, b) => b[0].length - a[0].length)[0];
+  return proche ? proche[1] : "Autres";
+}
 function calculerListe(etat, recettes) {
+  const appris = new Map((etat.produits || []).filter(p => p.rayon !== "Autres").map(p => [p.nom, p.rayon]));   // tes corrections valent partout
   const total = new Map(), livre = new Map(recettes.map(r => [r.id, r]));
   for (const r of [...Object.values(etat.repas), ...etat.plats]) for (const ing of (livre.get(r.id) || { ingredients: [] }).ingredients) {
     const k = ing.nom + "|" + ing.unite, t = total.get(k) || { nom: ing.nom, unite: ing.unite, rayon: ing.rayon, q: 0 };
     t.q += ing.quantite * r.personnes; total.set(k, t);
   }
-  const liste = [...total.values()].map(t => ({ nom: t.nom, rayon: t.rayon, q: t.q, unite: t.unite, quantite: quantite(t.q, t.unite) }));
-  for (const a of etat.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: a.rayon, q: a.n || 1, unite: "piece", marque: !!a.marque, quantite: a.n > 1 ? "× " + a.n : "" });
+  const liste = [...total.values()].map(t => ({ nom: t.nom, rayon: appris.get(t.nom) || t.rayon, q: t.q, unite: t.unite, quantite: quantite(t.q, t.unite) }));
+  for (const a of etat.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: appris.get(a.nom) || (a.rayon && a.rayon !== "Autres" ? a.rayon : rayonDe(a.nom, etat.produits, recettes)), q: a.n || 1, unite: "piece", marque: !!a.marque, quantite: a.n > 1 ? "× " + a.n : "" });
   return liste;
 }
 // ---------- ingrédients proposés pendant la saisie d'une recette ----------
 // Nom:unité:quantité courante pour une personne. Tes recettes et tes courses passent avant cette liste.
 const INGREDIENTS = {
   "Fruits et légumes": "Ail:piece:0.5,Asperges:g:200,Aubergines:g:200,Avocat:piece:0.5,Bananes:piece:1,Basilic:piece:0.25,Betteraves:g:100,Blettes:g:200,Brocoli:g:200,Butternut:g:250,Carottes:g:120,Céleri:g:80,Champignons:g:120,Chou blanc:g:150,Chou-fleur:g:200,Choux de Bruxelles:g:200,Ciboulette:piece:0.25,Citron:piece:0.5,Citron vert:piece:0.5,Clémentines:piece:2,Concombre:piece:0.25,Coriandre:piece:0.25,Courge:g:250,Courgettes:g:200,Échalotes:piece:1,Endives:piece:2,Épinards:g:200,Fenouil:piece:0.5,Fraises:g:125,Framboises:g:80,Gingembre:g:10,Haricots verts:g:150,Kiwi:piece:1,Mâche:g:50,Mangue:piece:0.5,Menthe:piece:0.25,Navets:g:150,Oignon:piece:0.5,Oignon rouge:piece:0.5,Oranges:piece:1,Panais:g:150,Patate douce:g:200,Persil:piece:0.25,Petits pois:g:120,Poireau:piece:1,Poires:piece:1,Poivrons:piece:0.5,Pommes:piece:1,Pommes de terre:g:250,Potimarron:g:250,Radis:piece:0.25,Raisin:g:120,Romarin:piece:0.25,Roquette:g:40,Salade verte:piece:0.25,Thym:piece:0.25,Tomates:g:150,Tomates cerises:g:100",
-  "Boucherie et poisson": "Agneau:g:180,Bacon:g:40,Bavette:g:150,Blanc de poulet:g:130,Bœuf à mijoter:g:180,Bœuf haché:g:125,Boudin noir:piece:1,Cabillaud:g:150,Canard:g:180,Chair à saucisse:g:120,Chipolatas:piece:2,Chorizo:g:40,Côte de porc:piece:1,Crevettes:g:120,Cuisse de poulet:piece:1,Diots:piece:2,Escalope de dinde:g:130,Filet mignon:g:150,Merguez:piece:2,Moules:g:500,Pavé de saumon:piece:1,Poulet entier:piece:0.25,Rôti de porc:g:180,Saucisse de Morteau:piece:0.5,Saucisse de Toulouse:piece:1,Saumon fumé:g:60,Steak:piece:1,Steak haché:piece:1,Thon frais:g:150,Truite:piece:1,Veau:g:160",
-  "Frais": "Beurre:g:15,Chèvre:g:40,Comté:g:40,Crème fraîche:g:50,Crème liquide:ml:80,Emmental râpé:g:30,Feta:g:50,Fromage à raclette:g:200,Fromage blanc:g:100,Fromage frais:g:40,Gnocchis:g:200,Jambon blanc:piece:1,Jambon cru:piece:2,Lait:ml:150,Lardons:g:50,Mascarpone:g:60,Mozzarella:piece:0.5,Œufs:piece:2,Parmesan:g:20,Pâte à pizza:piece:0.5,Pâte brisée:piece:0.25,Pâte feuilletée:piece:0.25,Ravioles:g:150,Reblochon:g:120,Ricotta:g:60,Roquefort:g:30,Skyr:g:150,Tofu:g:120,Tomme:g:40,Yaourts:piece:1",
-  "Épicerie": "Amandes:g:20,Anchois:g:15,Bouillon cube:piece:0.5,Boulgour:g:70,Câpres:g:10,Chapelure:g:20,Chocolat noir:g:40,Concentré de tomate:g:15,Coquillettes:g:100,Cornichons:g:20,Couscous:g:70,Cumin:g:2,Curry:g:3,Farine:g:60,Flocons d'avoine:g:50,Galettes de sarrasin:piece:2,Haricots blancs:g:120,Haricots rouges:g:120,Herbes de Provence:g:2,Huile d'olive:ml:15,Huile de tournesol:ml:15,Lait de coco:ml:100,Lasagnes:g:80,Lentilles:g:70,Lentilles corail:g:70,Levure chimique:g:3,Levure de boulanger:g:4,Maïs:g:70,Maïzena:g:8,Mayonnaise:g:20,Miel:g:15,Moutarde:g:10,Noisettes:g:20,Noix:g:20,Nouilles:g:80,Olives:g:30,Paprika:g:2,Pain:g:80,Pain burger:piece:1,Pain de mie:piece:2,Pâte de curry:g:15,Pâtes:g:100,Pesto:g:40,Pignons de pin:g:10,Pois cassés:g:70,Pois chiches:g:120,Poivre:g:1,Polenta:g:70,Quinoa:g:70,Riz:g:70,Riz arborio:g:80,Riz basmati:g:70,Sardines en boîte:piece:0.5,Sauce soja:ml:15,Sauce tomate:g:120,Sel:g:2,Semoule:g:70,Spaghetti:g:100,Sucre:g:20,Sucre vanillé:g:4,Tagliatelles:g:100,Thon en boîte:g:70,Tomates pelées:g:150,Tortillas:piece:2,Vermicelles de riz:g:60,Vinaigre balsamique:ml:10,Vin blanc:ml:50,Vin rouge:ml:80",
-  "Surgelés": "Épinards surgelés:g:200,Frites:g:200,Fruits rouges surgelés:g:80,Glace:g:80,Légumes pour wok:g:200,Petits pois surgelés:g:120,Poêlée de légumes:g:200,Poisson pané:piece:2"
+  "Boucherie et poisson": "Agneau:g:180,Bacon:g:40,Bavette:g:150,Blanc de poulet:g:130,Bœuf à mijoter:g:180,Bœuf haché:g:125,Boudin noir:piece:1,Cabillaud:g:150,Canard:g:180,Chair à saucisse:g:120,Chipolatas:piece:2,Chorizo:g:40,Côte de porc:piece:1,Crevettes:g:120,Cuisse de poulet:piece:1,Diots:piece:2,Escalope de dinde:g:130,Filet mignon:g:150,Merguez:piece:2,Moules:g:500,Pavé de saumon:piece:1,Poulet entier:piece:0.25,Rôti de porc:g:180,Saucisse de Morteau:piece:0.5,Saucisse de Toulouse:piece:1,Steak:piece:1,Steak haché:piece:1,Thon frais:g:150,Truite:piece:1,Veau:g:160",
+  "Frais": "Beurre:g:15,Chèvre:g:40,Comté:g:40,Crème fraîche:g:50,Crème liquide:ml:80,Emmental râpé:g:30,Feta:g:50,Fromage à raclette:g:200,Fromage blanc:g:100,Fromage frais:g:40,Gnocchis:g:200,Jambon blanc:piece:1,Jambon cru:piece:2,Lait:ml:150,Lardons:g:50,Mascarpone:g:60,Mozzarella:piece:0.5,Œufs:piece:2,Parmesan:g:20,Pâte à pizza:piece:0.5,Pâte brisée:piece:0.25,Pâte feuilletée:piece:0.25,Ravioles:g:150,Reblochon:g:120,Ricotta:g:60,Roquefort:g:30,Saumon fumé:g:60,Skyr:g:150,Tofu:g:120,Tomme:g:40,Yaourts:piece:1",
+  "Épicerie": "Amandes:g:20,Anchois:g:15,Bouillon cube:piece:0.5,Boulgour:g:70,Câpres:g:10,Chapelure:g:20,Chocolat noir:g:40,Concentré de tomate:g:15,Coquillettes:g:100,Cornichons:g:20,Couscous:g:70,Cumin:g:2,Curry:g:3,Farine:g:60,Flocons d'avoine:g:50,Galettes de sarrasin:piece:2,Haricots blancs:g:120,Haricots rouges:g:120,Herbes de Provence:g:2,Huile d'olive:ml:15,Huile de tournesol:ml:15,Lait de coco:ml:100,Lasagnes:g:80,Lentilles:g:70,Lentilles corail:g:70,Levure chimique:g:3,Levure de boulanger:g:4,Maïs:g:70,Maïzena:g:8,Mayonnaise:g:20,Miel:g:15,Moutarde:g:10,Noisettes:g:20,Noix:g:20,Nouilles:g:80,Olives:g:30,Paprika:g:2,Pain:g:80,Pain burger:piece:1,Pain de mie:piece:2,Pâte de curry:g:15,Pâtes:g:100,Pesto:g:40,Pignons de pin:g:10,Pois cassés:g:70,Pois chiches:g:120,Poivre:g:1,Polenta:g:70,Quinoa:g:70,Riz:g:70,Riz arborio:g:80,Riz basmati:g:70,Sardines en boîte:piece:0.5,Sauce soja:ml:15,Sauce tomate:g:120,Sel:g:2,Semoule:g:70,Spaghetti:g:100,Sucre:g:20,Sucre vanillé:g:4,Tagliatelles:g:100,Thon en boîte:g:70,Tomates pelées:g:150,Tortillas:piece:2,Vermicelles de riz:g:60,Vinaigre balsamique:ml:10",
+  "Surgelés": "Épinards surgelés:g:200,Frites:g:200,Fruits rouges surgelés:g:80,Glace:g:80,Légumes pour wok:g:200,Petits pois surgelés:g:120,Poêlée de légumes:g:200,Poisson pané:piece:2",
+  "Boissons": "Vin blanc:ml:50,Vin rouge:ml:80"
 };
 // Réunit tes recettes, tes courses, puis le catalogue et la liste ci-dessus. Un même ingrédient garde un seul nom : ses quantités s'additionnent
 function baseIngredients(recettes, catalogue, produits, courses = []) {
@@ -185,13 +235,6 @@ function baseIngredients(recettes, catalogue, produits, courses = []) {
   for (const g of generaux.values()) mettre(...g);
   for (const [rayon, l] of Object.entries(catalogue)) if (rayon !== "Maison") for (const nom of l) mettre(nom, "piece", 1, rayon);
   return base;
-}
-// Nombre de fautes entre deux mots (lettre en trop, manquante, changée ou inversée), abandonné au-delà de max
-function fautes(a, b, max) {
-  if (Math.abs(a.length - b.length) > max) return 99;
-  let avant = [], ligne = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) { n[j] = Math.min(ligne[j] + 1, n[j - 1] + 1, ligne[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) n[j] = Math.min(n[j], avant[j - 2] + 1); } avant = ligne; ligne = n; }
-  return ligne[b.length];
 }
 // Recherche tolérante : chaque mot tapé doit se retrouver, dans n'importe quel ordre, même avec une faute. Sans texte : les plus utilisés
 function suggererIngredients(base, texte, exclus = [], max = 6) {
@@ -307,10 +350,10 @@ async function lireXlsx(fichier) {
   return feuilles;
 }
 // Transforme les feuilles en recettes et produits, en expliquant chaque ligne refusée
-function interpreterClasseur(feuilles, rayons) {
+function interpreterClasseur(feuilles, rayons, deviner = () => "Autres") {   // rayon laissé vide : deviné d'après le nom
   const plat = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(), nombre = x => typeof x === "number" ? x : x === "" ? NaN : Number(String(x).replace(",", ".").replace(/[^\d.]/g, ""));
   const UNITES = { g: ["g", 1], gramme: ["g", 1], grammes: ["g", 1], kg: ["g", 1000], ml: ["ml", 1], cl: ["ml", 10], l: ["ml", 1000], litre: ["ml", 1000], litres: ["ml", 1000], piece: ["piece", 1], pieces: ["piece", 1], "": ["piece", 1] };
-  const rayon = x => rayons.find(r => plat(r) === plat(x)) || "Autres", erreurs = [], recettes = new Map(), produits = [], trouver = n => Object.entries(feuilles).find(([k]) => plat(k) === n)?.[1];
+  const rayon = (x, nom) => rayons.find(r => plat(r) === plat(x)) || deviner(nom), erreurs = [], recettes = new Map(), produits = [], trouver = n => Object.entries(feuilles).find(([k]) => plat(k) === n)?.[1];
   const table = (lignes, obligatoires) => { const i = (lignes || []).findIndex(l => obligatoires.every(o => l.c.some(x => plat(x).startsWith(o)))); if (i < 0) return null; const tete = lignes[i].c.map(plat); return lignes.slice(i + 1).map(l => ({ n: l.n, lire: d => { const k = tete.findIndex(t => t.startsWith(d)); return k < 0 ? "" : l.c[k] ?? ""; } })); };
   const R = table(trouver("recettes"), ["recette", "ingredient", "quantite"]); let courante = null;
   if (!R) erreurs.push("Feuille « Recettes » absente, ou ses titres de colonnes ont changé.");
@@ -327,11 +370,11 @@ function interpreterClasseur(feuilles, rayons) {
     const q = nombre(l.lire("quantite")), u = UNITES[plat(l.lire("unite"))];
     if (!(q > 0)) { erreurs.push(`Ligne ${l.n} : « ${ing} », quantité manquante.`); continue; }
     if (!u) { erreurs.push(`Ligne ${l.n} : « ${ing} », unité « ${l.lire("unite")} » inconnue.`); continue; }
-    if (courante.pers > 0) courante.ingredients.push({ nom: ing.slice(0, 80), quantite: Math.round(q * u[1] / courante.pers * 1000) / 1000, unite: u[0], rayon: rayon(l.lire("rayon")) });
+    if (courante.pers > 0) courante.ingredients.push({ nom: ing.slice(0, 80), quantite: Math.round(q * u[1] / courante.pers * 1000) / 1000, unite: u[0], rayon: rayon(l.lire("rayon"), ing) });
   }
   for (const l of table(trouver("produits"), ["produit"]) || []) {
     const nom = String(l.lire("produit")).trim(); if (!nom) continue; const prix = nombre(l.lire("prix"));
-    produits.push({ nom: nom.slice(0, 80), rayon: rayon(l.lire("rayon")), marque: /^(oui|o|x|vrai|true|1)$/.test(plat(l.lire("grande"))), prix: prix > 0 ? prix : null, magasin: String(l.lire("magasin")).trim() });
+    produits.push({ nom: nom.slice(0, 80), rayon: rayon(l.lire("rayon"), nom), marque: /^(oui|o|x|vrai|true|1)$/.test(plat(l.lire("grande"))), prix: prix > 0 ? prix : null, magasin: String(l.lire("magasin")).trim() });
   }
   const bonnes = [...recettes.values()].filter(r => r.ingredients.length).map(({ pers, ...r }) => r);
   return { recettes: bonnes, produits, erreurs };
@@ -3299,14 +3342,62 @@ function quantite(q, unite) {
 }
 // Les recettes changées sur l'écran sont gardées à part : recettes.json reste l'original. null = supprimée
 const fusionRecettes = (base, perso) => [...base.filter(r => !(r.id in perso)), ...Object.entries(perso).filter(x => x[1]).map(([id, r]) => ({ ...r, id }))].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+// Nombre de fautes entre deux mots (lettre en trop, manquante, changée ou inversée), abandonné au-delà de max
+function fautes(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return 99;
+  let avant = [], ligne = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) { n[j] = Math.min(ligne[j] + 1, n[j - 1] + 1, ligne[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) n[j] = Math.min(n[j], avant[j - 2] + 1); } avant = ligne; ligne = n; }
+  return ligne[b.length];
+}
+// ---------- rayon deviné d'après le nom ----------
+// Le premier mot reconnu décide (« yaourt aux fraises » : yaourt), l'expression la plus longue d'abord (« lait de coco » avant « lait »).
+const MOTS_RAYON = {
+  "Fruits et légumes": "abricot,ail,ananas,artichaut,asperge,aubergine,avocat,banane,basilic,batavia,betterave,blette,brocoli,butternut,carotte,cassis,céleri,cerise,champignon,châtaigne,chou,choucroute crue,ciboulette,citron,citrouille,clémentine,coing,concombre,coriandre,courge,courgette,cresson,crudité,échalote,endive,épinard,estragon,fenouil,fève,figue,fraise,framboise,fruit,fruit passion,gingembre,girolle,grenade,groseille,haricot vert,herbe fraîche,kaki,kiwi,laitue,légume,litchi,mâche,mandarine,mangue,marron,melon,menthe,mirabelle,mûre,myrtille,navet,nectarine,oignon,orange,oseille,pamplemousse,panais,papaye,pastèque,patate,patate douce,pêche,persil,petit pois,piment,poire,poireau,poivron,pomme,pomme terre,potimarron,potiron,prune,radis,raisin,rhubarbe,romarin,roquette,rutabaga,salade,salsifi,sauge,thym,tomate,topinambour,noix coco,fleur,sapin,pousse,germe soja,kumquat,igname,manioc,chayote",
+  "Boucherie et poisson": "agneau,andouillette,aiguillette,bar,bavette,bifteck,boeuf,boudin,boulette,brochette,cabillaud,caille,calamar,canard,chair saucisse,chipolata,chorizo,colin,côte porc,côtelette,crabe,crevette,cuisse poulet,daurade,dinde,diot,dorade,entrecôte,escalope,faux filet,filet mignon,foie,gambas,gigot,huître,joue,lapin,lieu noir,limande,lotte,maquereau,merguez,merlan,merlu,moule,mouton,onglet,paupiette,pintade,poisson,porc,poule,poulet,rôti,rumsteck,sardine,saucisse,saumon,seiche,sole,steak,steak haché,thon,tournedos,travers,truite,veau,viande,volaille,bacon,escargot,noix saint jacques,saint jacques,chapon,pierrade,paleron,jarret,poitrine,blanquette,homard,langouste,langoustine,bulot,crustacé,fruit mer,foie volaille,magret,confit canard,oie,rillon,bouquet crevette",
+  "Frais": "beurre,beaufort,bleu,blini,boursin,brie,bûche chèvre,burrata,camembert,cancoillotte,cantal,charcuterie,cheddar,chèvre,comté,coppa,coulommiers,crème,crème anglaise,crème dessert,crème fraîche,crème liquide,crottin,danette,dessert,emmental,entremets,époisses,faisselle,feta,flan,foie gras,fond tarte,fromage,gnocchi,gorgonzola,gouda,gruyère,guacamole,halloumi,houmous,jambon,kéfir,kiri,babybel,vache qui rit,philadelphia,st moret,lait,lait amande,lait avoine,lait soja,lard,lardon,levure fraîche,margarine,mascarpone,mimolette,morbier,mortadelle,mousse chocolat,mozzarella,munster,oeuf,île flottante,pancetta,parmesan,pâte brisée,pâte feuilletée,pâte filo,pâte fraîche,pâte pizza,pâte sablée,pâteviande,pecorino,petit suisse,pizza,quenelle,quiche,raclette,ravioli frais,raviole,reblochon,ricotta,rillette,riz lait,rosette,roquefort,saint nectaire,salade composée,salade piémontaise,salade pâte,salade riz,salami,sandwich,saucisson,saumon fumé,skyr,steak végétal,surimi,tarama,tartare,taboulé,tapenade,terrine,tiramisu,tofu,tomme,truite fumée,tzatziki,vacherin,viande grison,yaourt,yogourt,yahourt,activia,abondance,allumette lardon,mont or,falafel,nem,samoussa,sushi,maki,croque monsieur,tartiflette,hachis parmentier,knacki,crozet frais,bûche glacée,carotte râpée,céleri rémoulade,plat cuisiné,soupe fraîche,gaspacho,chantilly,caillé,cottage,serra,grana padano,pélardon,saint marcellin,saint félicien,picodon,persillé",
+  "Épicerie": "amande,anchois,apéritif,arachide,baguette,barre céréale,beurre cacahuète,biscuit,blé,bonbon,bouillon,boulgour,bretzel,cacahuète,cake,câpre,cannelle,caramel,cassoulet,chapelure,châtaigne boîte,chewing gum,chips,chocolat,chocolat lait,chocolat noir,compote,concentré tomate,conserve,cookie,coquillette,cornflour,cornichon,coulis,couscous,cracker,crème coco,crème marron,crêpe dentelle,croûton,cumin,curcuma,curry,datte,épice,farfalle,farine,fécule,flageolet,fleur sel,flocon avoine,fond veau,fruit sec,fumet,fusilli,galette,galette riz,galette sarrasin,gâteau,gaufre,gaufrette,gélatine,gressin,haricot,haricot blanc,haricot rouge,herbe provence,huile,ketchup,lait coco,lait concentré,lasagne,laurier,lentille,levure,linguine,macaroni,madeleine,maïs,maïzena,marron glacé,marshmallow,mayo,mayonnaise,miel,moutarde,muscade,noisette,noix,nougat,nouille,oignon frit,olive,origan,pain,panko,paprika,pâte,pâte amande,pâte curry,penne,pesto,petit beurre,petit pot,pignon,piment espelette,pistache,poivre,pois cassé,pois chiche,polenta,pop corn,popcorn,pruneau,pudding,purée,quinoa,raisin sec,ramen,ratatouille,ravioli,réglisse,riz,sablé,sardine boîte,sauce,sauce soja,sel,semoule,sésame,sirop agave,sirop érable,soja,soupe,spaghetti,speculoos,sucette,sucre,sucre glace,sucre vanillé,tabasco,tagliatelle,tahini,thon boîte,thon naturel,tomate concassée,tomate confite,tomate pelée,tomate séchée,tortilla,tortellini,vanille,velouté,vermicelle,vin blanc cuisine,vinaigre,vinaigrette,wasabi,wrap,barilla,panzani,haribo,kinder,oreo,granola biscuit,pringles,maggi,knorr,twix,snickers,mars,kitkat,carambar,graine,crozet,crêpe,bun,brioche burger,lait infantile,lait poudre,papillote,truffe chocolat,bûche noël,bûche,pain épice,calisson,pâte fruit,praline,dragée,tapioca,vinaigre cidre,vinaigre vin,truffe,épeautre,orge,sarrasin,chia,nori,feuille riz,galette roi",
+  "Surgelés": "bâtonnet glace,bâtonnet poisson,cône glace,cordon bleu,crème glacée,esquimau,frite,glace,glaçon,haricot beurre surgelé,légume wok,nugget,pizza surgelée,poêlée,poisson pané,pomme dauphine,pomme duchesse,pomme noisette,potatoes,sorbet,findus,magnum,mister freeze,crêpe surgelée",
+  "Petit-déjeuner": "biscotte,brioche,cacao,café,capsule,céréale,chicorée,chocolat chaud,chocolat poudre,confiture,cornflakes,corn flake,croissant,dosette,filtre café,gelée fruit,granola,infusion,marmelade,muesli,pain chocolat,pain grillé,pancake,pâte tartiner,tartine,thé,tisane,verveine,viennoiserie,nutella,nesquik,ricoré,nescafé,chocapic,kellogg,poulain",
+  "Boissons": "apéro anisé,armagnac,bière,boisson,calvados,champagne,cidre,coca,cognac,cola,crémant,eau,eau coco,eau gazeuse,gin,jus,kombucha,kir,limonade,liqueur,martini,mousseux,nectar,panaché,pastis,porto,prosecco,rhum,ricard,rosé,sangria,sirop,smoothie,soda,tequila,thé glacé,tonic,vin,vodka,whisky,volvic,cristaline,evian,vittel,contrex,hépar,badoit,perrier,pellegrino,quézac,orangina,schweppes,fanta,sprite,oasis,ice tea,icetea,lipton ice,tropicana,red bull,redbull,pepsi,heineken,leffe,pulco,teisseire,vin chaud,hydromel,génépi,chartreuse,spritz,apérol,crème cassis",
+  "Maison": "adoucissant,allumette,alu,aluminium,ampoule,anti calcaire,anti moustique,après shampoing,assouplissant,balai,bain bouche,barquette alu,bloc wc,bougie,brosse,brosse dent,canard wc,charbon,chiffon,coton,coton tige,couche,couteau jetable,crème hydratante,crème main,crème solaire,crème visage,croquette,déboucheur,démaquillant,dentifrice,déodorant,désinfectant,désodorisant,détachant,détartrant,détergent,eau javel,eau micellaire,engrais,éponge,essuie,film alimentaire,film étirable,gant,gel douche,gel hydroalcoolique,gobelet,graine oiseau,insecticide,javel,lait corps,lame rasoir,lessive,lingette,liquide rinçage,liquide vaisselle,litière,mousse raser,mouchoir,nettoyant,papier,papier cuisson,papier toilette,paille,pansement,pastille lave vaisselle,pâtée,pile,poubelle,pq,préservatif,produit vitre,rasoir,sac,sac congélation,sac poubelle,savon,sel lave vaisselle,sel régénérant,serpillière,serviette,shampoing,shampooing,sopalin,soin,tablette lave vaisselle,tampon,terreau,vinaigre ménager,vinaigre blanc,ajax,ariel,cif,colgate,harpic,nivea,paic,pampers,sanytol,whiskas,friskies,scotch,ruban adhésif,colle,balayette,vernis,bain moussant,vitamine,doliprane,paracétamol,médicament,thermomètre,masque,papier cadeau,guirlande,boule noël,clé usb,cartouche encre,stylo,cahier,enveloppe,timbre,pot fleur,fleur coton,huile massage,mug,assiette,verre jetable,cintre,cirage,parfum,maquillage,mascara,gel cheveu,laque,cure dent,démêlant,serviette hygiénique,gel wc,pierre argile,bicarbonate ménager,percarbonate,vinaigre alcool,litière chat"
+};
+const motsProduit = s => sansAccent(String(s ?? "").replace(/pâtés?(?!e)/gi, "pateviande")).split(/[^a-z0-9]+/).filter(m => m && !["de", "du", "des", "d", "la", "le", "les", "l", "a", "au", "aux", "en", "et", "pour", "bio"].includes(m)).map(m => m.length > 3 ? m.replace(/[sx]$/, "") : m);
+let motsRayon;
+function dicoRayon() {
+  if (motsRayon) return motsRayon; motsRayon = new Map();
+  for (const [r, l] of Object.entries(MOTS_RAYON)) for (const x of l.split(",")) motsRayon.set(motsProduit(x).join(" "), r);
+  return motsRayon;
+}
+// Rend un rayon, ou null si aucun mot n'est reconnu
+function devinerRayon(nom) {
+  const m = motsProduit(nom), dico = dicoRayon(), a = (...l) => l.some(x => m.includes(x)); let r = null;
+  if (/pour (chat|chien|chiot|chaton|oiseau|lapin)s?\b/.test(sansAccent(nom))) return "Maison";
+  for (let i = 0; i < m.length && !r; i++) for (let n = Math.min(3, m.length - i); n && !r; n--) r = dico.get(m.slice(i, i + n).join(" ")) || null;
+  if (!r) for (const t of m) if (t.length >= 5) {                    // faute de frappe : même première lettre, une ou deux erreurs
+    const max = t.length >= 8 ? 2 : 1; let mieux = max + 1; for (const [k, v] of dico) if (k[0] === t[0] && k.length >= 4 && !k.includes(" ")) { const f = fautes(t, k, max); if (f < mieux) { mieux = f; r = v; } } if (r) break;
+  }
+  if (r !== "Maison" && a("surgele", "surgelee", "congele", "congelee")) return "Surgelés";
+  if (["Fruits et légumes", "Boucherie et poisson"].includes(r) && a("boite", "conserve", "bocal", "poudre", "moulu", "sirop", "huile")) return "Épicerie";
+  if (r === "Fruits et légumes" && a("sec", "seche", "sechee", "deshydrate", "deshydratee")) return "Épicerie";
+  return r;
+}
+// Ta correction d'abord, puis tes recettes, puis le nom. En dernier, une correction faite sur un produit proche (« Bidule » pour « Bidule 500 g »)
+function rayonDe(nom, produits = [], recettes = []) {
+  const k = sansAccent(nom), connu = produits.find(p => sansAccent(p.nom) === k && RAYONS.includes(p.rayon) && p.rayon !== "Autres"); if (connu) return connu.rayon;
+  for (const r of recettes) for (const i of r.ingredients) if (sansAccent(i.nom) === k && RAYONS.includes(i.rayon) && i.rayon !== "Autres") return i.rayon;
+  const d = devinerRayon(nom); if (d) return d;
+  const m = motsProduit(nom), proche = produits.filter(p => p.rayon !== "Autres" && RAYONS.includes(p.rayon)).map(p => [motsProduit(p.nom), p.rayon]).filter(([l]) => l.length && l.every(x => m.includes(x))).sort((a, b) => b[0].length - a[0].length)[0];
+  return proche ? proche[1] : "Autres";
+}
 function calculerListe(etat, recettes) {
+  const appris = new Map((etat.produits || []).filter(p => p.rayon !== "Autres").map(p => [p.nom, p.rayon]));   // tes corrections valent partout
   const total = new Map(), livre = new Map(recettes.map(r => [r.id, r]));
   for (const r of [...Object.values(etat.repas), ...etat.plats]) for (const ing of (livre.get(r.id) || { ingredients: [] }).ingredients) {
     const k = ing.nom + "|" + ing.unite, t = total.get(k) || { nom: ing.nom, unite: ing.unite, rayon: ing.rayon, q: 0 };
     t.q += ing.quantite * r.personnes; total.set(k, t);
   }
-  const liste = [...total.values()].map(t => ({ nom: t.nom, rayon: t.rayon, q: t.q, unite: t.unite, quantite: quantite(t.q, t.unite) }));
-  for (const a of etat.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: a.rayon, q: a.n || 1, unite: "piece", marque: !!a.marque, quantite: a.n > 1 ? "× " + a.n : "" });
+  const liste = [...total.values()].map(t => ({ nom: t.nom, rayon: appris.get(t.nom) || t.rayon, q: t.q, unite: t.unite, quantite: quantite(t.q, t.unite) }));
+  for (const a of etat.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: appris.get(a.nom) || (a.rayon && a.rayon !== "Autres" ? a.rayon : rayonDe(a.nom, etat.produits, recettes)), q: a.n || 1, unite: "piece", marque: !!a.marque, quantite: a.n > 1 ? "× " + a.n : "" });
   return liste;
 }
 // ---------- où acheter : calculs purs, sans affichage (testés par test_courses.js) ----------
@@ -3452,15 +3543,75 @@ function quantite(q, unite) {
 }
 // Les recettes changées sur l'écran sont gardées à part : recettes.json reste l'original. null = supprimée
 const fusionRecettes = (base, perso) => [...base.filter(r => !(r.id in perso)), ...Object.entries(perso).filter(x => x[1]).map(([id, r]) => ({ ...r, id }))].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+// Nombre de fautes entre deux mots (lettre en trop, manquante, changée ou inversée), abandonné au-delà de max
+function fautes(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return 99;
+  let avant = [], ligne = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) { n[j] = Math.min(ligne[j] + 1, n[j - 1] + 1, ligne[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) n[j] = Math.min(n[j], avant[j - 2] + 1); } avant = ligne; ligne = n; }
+  return ligne[b.length];
+}
+// ---------- rayon deviné d'après le nom ----------
+// Le premier mot reconnu décide (« yaourt aux fraises » : yaourt), l'expression la plus longue d'abord (« lait de coco » avant « lait »).
+const MOTS_RAYON = {
+  "Fruits et légumes": "abricot,ail,ananas,artichaut,asperge,aubergine,avocat,banane,basilic,batavia,betterave,blette,brocoli,butternut,carotte,cassis,céleri,cerise,champignon,châtaigne,chou,choucroute crue,ciboulette,citron,citrouille,clémentine,coing,concombre,coriandre,courge,courgette,cresson,crudité,échalote,endive,épinard,estragon,fenouil,fève,figue,fraise,framboise,fruit,fruit passion,gingembre,girolle,grenade,groseille,haricot vert,herbe fraîche,kaki,kiwi,laitue,légume,litchi,mâche,mandarine,mangue,marron,melon,menthe,mirabelle,mûre,myrtille,navet,nectarine,oignon,orange,oseille,pamplemousse,panais,papaye,pastèque,patate,patate douce,pêche,persil,petit pois,piment,poire,poireau,poivron,pomme,pomme terre,potimarron,potiron,prune,radis,raisin,rhubarbe,romarin,roquette,rutabaga,salade,salsifi,sauge,thym,tomate,topinambour,noix coco,fleur,sapin,pousse,germe soja,kumquat,igname,manioc,chayote",
+  "Boucherie et poisson": "agneau,andouillette,aiguillette,bar,bavette,bifteck,boeuf,boudin,boulette,brochette,cabillaud,caille,calamar,canard,chair saucisse,chipolata,chorizo,colin,côte porc,côtelette,crabe,crevette,cuisse poulet,daurade,dinde,diot,dorade,entrecôte,escalope,faux filet,filet mignon,foie,gambas,gigot,huître,joue,lapin,lieu noir,limande,lotte,maquereau,merguez,merlan,merlu,moule,mouton,onglet,paupiette,pintade,poisson,porc,poule,poulet,rôti,rumsteck,sardine,saucisse,saumon,seiche,sole,steak,steak haché,thon,tournedos,travers,truite,veau,viande,volaille,bacon,escargot,noix saint jacques,saint jacques,chapon,pierrade,paleron,jarret,poitrine,blanquette,homard,langouste,langoustine,bulot,crustacé,fruit mer,foie volaille,magret,confit canard,oie,rillon,bouquet crevette",
+  "Frais": "beurre,beaufort,bleu,blini,boursin,brie,bûche chèvre,burrata,camembert,cancoillotte,cantal,charcuterie,cheddar,chèvre,comté,coppa,coulommiers,crème,crème anglaise,crème dessert,crème fraîche,crème liquide,crottin,danette,dessert,emmental,entremets,époisses,faisselle,feta,flan,foie gras,fond tarte,fromage,gnocchi,gorgonzola,gouda,gruyère,guacamole,halloumi,houmous,jambon,kéfir,kiri,babybel,vache qui rit,philadelphia,st moret,lait,lait amande,lait avoine,lait soja,lard,lardon,levure fraîche,margarine,mascarpone,mimolette,morbier,mortadelle,mousse chocolat,mozzarella,munster,oeuf,île flottante,pancetta,parmesan,pâte brisée,pâte feuilletée,pâte filo,pâte fraîche,pâte pizza,pâte sablée,pâteviande,pecorino,petit suisse,pizza,quenelle,quiche,raclette,ravioli frais,raviole,reblochon,ricotta,rillette,riz lait,rosette,roquefort,saint nectaire,salade composée,salade piémontaise,salade pâte,salade riz,salami,sandwich,saucisson,saumon fumé,skyr,steak végétal,surimi,tarama,tartare,taboulé,tapenade,terrine,tiramisu,tofu,tomme,truite fumée,tzatziki,vacherin,viande grison,yaourt,yogourt,yahourt,activia,abondance,allumette lardon,mont or,falafel,nem,samoussa,sushi,maki,croque monsieur,tartiflette,hachis parmentier,knacki,crozet frais,bûche glacée,carotte râpée,céleri rémoulade,plat cuisiné,soupe fraîche,gaspacho,chantilly,caillé,cottage,serra,grana padano,pélardon,saint marcellin,saint félicien,picodon,persillé",
+  "Épicerie": "amande,anchois,apéritif,arachide,baguette,barre céréale,beurre cacahuète,biscuit,blé,bonbon,bouillon,boulgour,bretzel,cacahuète,cake,câpre,cannelle,caramel,cassoulet,chapelure,châtaigne boîte,chewing gum,chips,chocolat,chocolat lait,chocolat noir,compote,concentré tomate,conserve,cookie,coquillette,cornflour,cornichon,coulis,couscous,cracker,crème coco,crème marron,crêpe dentelle,croûton,cumin,curcuma,curry,datte,épice,farfalle,farine,fécule,flageolet,fleur sel,flocon avoine,fond veau,fruit sec,fumet,fusilli,galette,galette riz,galette sarrasin,gâteau,gaufre,gaufrette,gélatine,gressin,haricot,haricot blanc,haricot rouge,herbe provence,huile,ketchup,lait coco,lait concentré,lasagne,laurier,lentille,levure,linguine,macaroni,madeleine,maïs,maïzena,marron glacé,marshmallow,mayo,mayonnaise,miel,moutarde,muscade,noisette,noix,nougat,nouille,oignon frit,olive,origan,pain,panko,paprika,pâte,pâte amande,pâte curry,penne,pesto,petit beurre,petit pot,pignon,piment espelette,pistache,poivre,pois cassé,pois chiche,polenta,pop corn,popcorn,pruneau,pudding,purée,quinoa,raisin sec,ramen,ratatouille,ravioli,réglisse,riz,sablé,sardine boîte,sauce,sauce soja,sel,semoule,sésame,sirop agave,sirop érable,soja,soupe,spaghetti,speculoos,sucette,sucre,sucre glace,sucre vanillé,tabasco,tagliatelle,tahini,thon boîte,thon naturel,tomate concassée,tomate confite,tomate pelée,tomate séchée,tortilla,tortellini,vanille,velouté,vermicelle,vin blanc cuisine,vinaigre,vinaigrette,wasabi,wrap,barilla,panzani,haribo,kinder,oreo,granola biscuit,pringles,maggi,knorr,twix,snickers,mars,kitkat,carambar,graine,crozet,crêpe,bun,brioche burger,lait infantile,lait poudre,papillote,truffe chocolat,bûche noël,bûche,pain épice,calisson,pâte fruit,praline,dragée,tapioca,vinaigre cidre,vinaigre vin,truffe,épeautre,orge,sarrasin,chia,nori,feuille riz,galette roi",
+  "Surgelés": "bâtonnet glace,bâtonnet poisson,cône glace,cordon bleu,crème glacée,esquimau,frite,glace,glaçon,haricot beurre surgelé,légume wok,nugget,pizza surgelée,poêlée,poisson pané,pomme dauphine,pomme duchesse,pomme noisette,potatoes,sorbet,findus,magnum,mister freeze,crêpe surgelée",
+  "Petit-déjeuner": "biscotte,brioche,cacao,café,capsule,céréale,chicorée,chocolat chaud,chocolat poudre,confiture,cornflakes,corn flake,croissant,dosette,filtre café,gelée fruit,granola,infusion,marmelade,muesli,pain chocolat,pain grillé,pancake,pâte tartiner,tartine,thé,tisane,verveine,viennoiserie,nutella,nesquik,ricoré,nescafé,chocapic,kellogg,poulain",
+  "Boissons": "apéro anisé,armagnac,bière,boisson,calvados,champagne,cidre,coca,cognac,cola,crémant,eau,eau coco,eau gazeuse,gin,jus,kombucha,kir,limonade,liqueur,martini,mousseux,nectar,panaché,pastis,porto,prosecco,rhum,ricard,rosé,sangria,sirop,smoothie,soda,tequila,thé glacé,tonic,vin,vodka,whisky,volvic,cristaline,evian,vittel,contrex,hépar,badoit,perrier,pellegrino,quézac,orangina,schweppes,fanta,sprite,oasis,ice tea,icetea,lipton ice,tropicana,red bull,redbull,pepsi,heineken,leffe,pulco,teisseire,vin chaud,hydromel,génépi,chartreuse,spritz,apérol,crème cassis",
+  "Maison": "adoucissant,allumette,alu,aluminium,ampoule,anti calcaire,anti moustique,après shampoing,assouplissant,balai,bain bouche,barquette alu,bloc wc,bougie,brosse,brosse dent,canard wc,charbon,chiffon,coton,coton tige,couche,couteau jetable,crème hydratante,crème main,crème solaire,crème visage,croquette,déboucheur,démaquillant,dentifrice,déodorant,désinfectant,désodorisant,détachant,détartrant,détergent,eau javel,eau micellaire,engrais,éponge,essuie,film alimentaire,film étirable,gant,gel douche,gel hydroalcoolique,gobelet,graine oiseau,insecticide,javel,lait corps,lame rasoir,lessive,lingette,liquide rinçage,liquide vaisselle,litière,mousse raser,mouchoir,nettoyant,papier,papier cuisson,papier toilette,paille,pansement,pastille lave vaisselle,pâtée,pile,poubelle,pq,préservatif,produit vitre,rasoir,sac,sac congélation,sac poubelle,savon,sel lave vaisselle,sel régénérant,serpillière,serviette,shampoing,shampooing,sopalin,soin,tablette lave vaisselle,tampon,terreau,vinaigre ménager,vinaigre blanc,ajax,ariel,cif,colgate,harpic,nivea,paic,pampers,sanytol,whiskas,friskies,scotch,ruban adhésif,colle,balayette,vernis,bain moussant,vitamine,doliprane,paracétamol,médicament,thermomètre,masque,papier cadeau,guirlande,boule noël,clé usb,cartouche encre,stylo,cahier,enveloppe,timbre,pot fleur,fleur coton,huile massage,mug,assiette,verre jetable,cintre,cirage,parfum,maquillage,mascara,gel cheveu,laque,cure dent,démêlant,serviette hygiénique,gel wc,pierre argile,bicarbonate ménager,percarbonate,vinaigre alcool,litière chat"
+};
+const motsProduit = s => sansAccent(String(s ?? "").replace(/pâtés?(?!e)/gi, "pateviande")).split(/[^a-z0-9]+/).filter(m => m && !["de", "du", "des", "d", "la", "le", "les", "l", "a", "au", "aux", "en", "et", "pour", "bio"].includes(m)).map(m => m.length > 3 ? m.replace(/[sx]$/, "") : m);
+let motsRayon;
+function dicoRayon() {
+  if (motsRayon) return motsRayon; motsRayon = new Map();
+  for (const [r, l] of Object.entries(MOTS_RAYON)) for (const x of l.split(",")) motsRayon.set(motsProduit(x).join(" "), r);
+  return motsRayon;
+}
+// Rend un rayon, ou null si aucun mot n'est reconnu
+function devinerRayon(nom) {
+  const m = motsProduit(nom), dico = dicoRayon(), a = (...l) => l.some(x => m.includes(x)); let r = null;
+  if (/pour (chat|chien|chiot|chaton|oiseau|lapin)s?\b/.test(sansAccent(nom))) return "Maison";
+  for (let i = 0; i < m.length && !r; i++) for (let n = Math.min(3, m.length - i); n && !r; n--) r = dico.get(m.slice(i, i + n).join(" ")) || null;
+  if (!r) for (const t of m) if (t.length >= 5) {                    // faute de frappe : même première lettre, une ou deux erreurs
+    const max = t.length >= 8 ? 2 : 1; let mieux = max + 1; for (const [k, v] of dico) if (k[0] === t[0] && k.length >= 4 && !k.includes(" ")) { const f = fautes(t, k, max); if (f < mieux) { mieux = f; r = v; } } if (r) break;
+  }
+  if (r !== "Maison" && a("surgele", "surgelee", "congele", "congelee")) return "Surgelés";
+  if (["Fruits et légumes", "Boucherie et poisson"].includes(r) && a("boite", "conserve", "bocal", "poudre", "moulu", "sirop", "huile")) return "Épicerie";
+  if (r === "Fruits et légumes" && a("sec", "seche", "sechee", "deshydrate", "deshydratee")) return "Épicerie";
+  return r;
+}
+// Ta correction d'abord, puis tes recettes, puis le nom. En dernier, une correction faite sur un produit proche (« Bidule » pour « Bidule 500 g »)
+function rayonDe(nom, produits = [], recettes = []) {
+  const k = sansAccent(nom), connu = produits.find(p => sansAccent(p.nom) === k && RAYONS.includes(p.rayon) && p.rayon !== "Autres"); if (connu) return connu.rayon;
+  for (const r of recettes) for (const i of r.ingredients) if (sansAccent(i.nom) === k && RAYONS.includes(i.rayon) && i.rayon !== "Autres") return i.rayon;
+  const d = devinerRayon(nom); if (d) return d;
+  const m = motsProduit(nom), proche = produits.filter(p => p.rayon !== "Autres" && RAYONS.includes(p.rayon)).map(p => [motsProduit(p.nom), p.rayon]).filter(([l]) => l.length && l.every(x => m.includes(x))).sort((a, b) => b[0].length - a[0].length)[0];
+  return proche ? proche[1] : "Autres";
+}
 function calculerListe(etat, recettes) {
+  const appris = new Map((etat.produits || []).filter(p => p.rayon !== "Autres").map(p => [p.nom, p.rayon]));   // tes corrections valent partout
   const total = new Map(), livre = new Map(recettes.map(r => [r.id, r]));
   for (const r of [...Object.values(etat.repas), ...etat.plats]) for (const ing of (livre.get(r.id) || { ingredients: [] }).ingredients) {
     const k = ing.nom + "|" + ing.unite, t = total.get(k) || { nom: ing.nom, unite: ing.unite, rayon: ing.rayon, q: 0 };
     t.q += ing.quantite * r.personnes; total.set(k, t);
   }
-  const liste = [...total.values()].map(t => ({ nom: t.nom, rayon: t.rayon, q: t.q, unite: t.unite, quantite: quantite(t.q, t.unite) }));
-  for (const a of etat.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: a.rayon, q: a.n || 1, unite: "piece", marque: !!a.marque, quantite: a.n > 1 ? "× " + a.n : "" });
+  const liste = [...total.values()].map(t => ({ nom: t.nom, rayon: appris.get(t.nom) || t.rayon, q: t.q, unite: t.unite, quantite: quantite(t.q, t.unite) }));
+  for (const a of etat.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: appris.get(a.nom) || (a.rayon && a.rayon !== "Autres" ? a.rayon : rayonDe(a.nom, etat.produits, recettes)), q: a.n || 1, unite: "piece", marque: !!a.marque, quantite: a.n > 1 ? "× " + a.n : "" });
   return liste;
+}
+// Rayon d'une fiche Open Food Facts : ses catégories d'abord, puis son nom
+function rayonFiche(c, nom) {
+  const a = (...l) => l.some(x => c.includes("en:" + x));
+  if (a("frozen-foods")) return "Surgelés";
+  if (a("coffees", "teas", "herbal-teas", "breakfast-cereals", "jams", "marmalades", "chocolate-spreads", "hazelnut-spreads", "instant-beverages")) return "Petit-déjeuner";
+  if (a("canned-foods")) return "Épicerie";
+  if (a("dairies", "eggs", "prepared-meats", "plant-based-milk-alternatives")) return "Frais";
+  if (a("beverages")) return "Boissons";
+  if (a("fresh-vegetables", "fresh-fruits")) return "Fruits et légumes";
+  if (a("fresh-meats", "fresh-fishes")) return "Boucherie et poisson";
+  return devinerRayon(nom) || "Épicerie";
 }
 const d = msg.payload, ok = msg.statusCode === 200 && d && typeof d === "object"; msg.headers = {}; msg.statusCode = ok ? 200 : 502;
 if (!ok) msg.payload = { erreur: "recherche indisponible" };
@@ -3468,7 +3619,7 @@ else if (msg.adresse) msg.payload = (d.features || []).map(f => ({ nom: String(f
 else msg.payload = [...new Map((d.products || []).map(p => {
     const m = String(p.brands || "").split(",")[0].trim(), n = p.product_name_fr || p.product_name || "", c = p.categories_tags || [];
     const nom = [m && !sansAccent(n).includes(sansAccent(m)) ? m : "", n, p.quantity].filter(Boolean).join(" ").slice(0, 80);
-    return [nom, { nom, marque: true, rayon: c.includes("en:beverages") ? "Boissons" : c.includes("en:frozen-foods") ? "Surgelés" : c.includes("en:dairies") ? "Frais" : "Épicerie" }];
+    return [nom, { nom, marque: true, rayon: rayonFiche(c, nom) }];
 })).values()].filter(p => p.nom.length > 2);
 return msg;
 }};
@@ -3869,7 +4020,7 @@ function choisir(j, q) {
 }
 
 // ---------- courses ----------
-const listeCourses = () => calculerListe(E, RECETTES);
+const listeCourses = () => calculerListe(E, RECETTES), leRayon = nom => rayonDe(nom, E.produits, RECETTES);
 function parRayon(liste) { return [...new Set([...RAYONS, ...liste.map(x => x.rayon)])].map(n => [n, liste.filter(x => x.rayon === n).sort((a, b) => a.nom.localeCompare(b.nom, "fr"))]).filter(x => x[1].length); }
 function vueCourses() {
   const liste = listeCourses(), reste = liste.filter(x => !E.coches.includes(x.nom));
@@ -3882,20 +4033,24 @@ function ajouter(onglet = "produits") {
   const corps = el("div", { class: "zone" }), champ = el("input", { type: "text", placeholder: onglet === "produits" ? "Chercher ou écrire : eau volvic, lessive…" : "Chercher une recette…", maxlength: 80, "aria-label": "Chercher" });
   const plat = sansAccent; let trouves = [], minuterie;
   const mettre = (p, n) => { const i = E.ajouts.findIndex(a => a.nom === p.nom); if (n <= 0) { if (i >= 0) E.ajouts.splice(i, 1); } else if (i >= 0) E.ajouts[i].n = Math.min(99, n); else { E.ajouts.push({ nom: p.nom, rayon: p.rayon, n, marque: !!p.marque }); E.coches = E.coches.filter(x => x !== p.nom); } garder(); remplir(); };
-  const nouveau = p => { if (!Object.values(CATALOGUE).flat().includes(p.nom) && !E.produits.some(x => x.nom === p.nom)) E.produits.push({ nom: p.nom, rayon: p.rayon, marque: !!p.marque }); mettre(p, (E.ajouts.find(a => a.nom === p.nom)?.n || 0) + 1); };
+  const nouveau = o => { const p = { ...o, rayon: o.marque && o.rayon && o.rayon !== "Autres" ? o.rayon : leRayon(o.nom) }; if (!Object.values(CATALOGUE).flat().includes(p.nom) && !E.produits.some(x => x.nom === p.nom)) E.produits.push({ nom: p.nom, rayon: p.rayon, marque: !!p.marque }); mettre(p, (E.ajouts.find(a => a.nom === p.nom)?.n || 0) + 1); };
   const puce = p => el("button", { clic: () => nouveau(p) }, p.nom);
-  const compte = (nom, texte, moins, plus) => el("div", { class: "ligne" }, el("span", { class: "nom" }, nom), el("button", { "aria-label": "Moins", clic: moins }, "−"), el("b", { class: "q" }, texte), el("button", { "aria-label": "Plus", clic: plus }, "+"));
+  // Rayon choisi tout seul ; le changer ici le retient pour les prochaines fois
+  const choixRayon = p => { const r = calculerListe(E, RECETTES).find(x => x.nom === p.nom)?.rayon || p.rayon, s = el("select", { class: "mini", "aria-label": "Rayon de " + p.nom }, RAYONS.filter(v => v !== "Autres" || r === "Autres").map(v => el("option", { value: v, selected: v === r }, v)));
+    s.addEventListener("change", () => { p.rayon = s.value; const c = E.produits.find(x => x.nom === p.nom); if (c) c.rayon = s.value; else E.produits.push({ nom: p.nom, rayon: s.value, marque: !!p.marque }); garder(); dire(`${p.nom} : rayon ${s.value}, c'est retenu`); }); return s; };
+  const compte = (nom, texte, moins, plus, rayon) => el("div", { class: "ligne" }, el("span", { class: "nom" }, nom, rayon || null), el("button", { "aria-label": "Moins", clic: moins }, "−"), el("b", { class: "q" }, texte), el("button", { "aria-label": "Plus", clic: plus }, "+"));
   function remplir() {
     const haut = corps.scrollTop, q = plat(champ.value.trim()), ok = n => !q || plat(n).includes(q), z = [];
     if (onglet === "recettes") {
       for (const p of E.plats) z.push(compte(recette(p.id)?.nom || "Recette supprimée", personnes(p.personnes), () => { p.personnes > 1 ? p.personnes-- : E.plats.splice(E.plats.indexOf(p), 1); garder(); remplir(); }, () => { p.personnes = Math.min(12, p.personnes + 1); garder(); remplir(); }));
       z.push(el("h2", { style: "margin:6px 0" }, "Prendre une recette, sans jour"), el("div", { class: "choix" }, RECETTES.filter(x => ok(x.nom)).map(x => el("button", { clic: () => { E.plats.push({ id: x.id, personnes: E.personnes }); garder(); remplir(); dire(x.nom + " ajouté"); } }, x.nom))));
     } else {
-      for (const p of E.ajouts) z.push(compte(p.nom, "× " + (p.n || 1), () => mettre(p, (p.n || 1) - 1), () => mettre(p, (p.n || 1) + 1)));
-      if (q) z.push(el("div", { class: "puces" }, el("button", { class: "on", clic: () => { nouveau({ nom: majuscule(champ.value.trim()), rayon: "Autres" }); champ.value = ""; trouves = []; remplir(); } }, `Ajouter « ${champ.value.trim()} »`)));
+      const deja = E.ajouts.map(p => compte(p.nom, "× " + (p.n || 1), () => mettre(p, (p.n || 1) - 1), () => mettre(p, (p.n || 1) + 1), choixRayon(p))); if (!q) z.push(...deja);   // pendant une recherche, les résultats passent devant
+      if (q) z.push(el("div", { class: "puces" }, el("button", { class: "on", clic: () => { nouveau({ nom: majuscule(champ.value.trim()) }); champ.value = ""; trouves = []; remplir(); } }, `Ajouter « ${champ.value.trim()} »`, el("span", { class: "petit", style: "opacity:.75" }, "  " + leRayon(champ.value.trim())))));
       if (trouves.length) z.push(el("h2", {}, "Produits trouvés"), el("div", { class: "puces" }, trouves.map(puce)), el("p", { class: "petit doux" }, "Source : Open Food Facts"));
-      const mes = E.produits.filter(p => ok(p.nom)); if (mes.length) z.push(el("h2", {}, "Mes produits"), el("div", { class: "puces" }, mes.map(puce)));
+      const mes = E.produits.filter(p => ok(p.nom) && !Object.values(CATALOGUE).flat().includes(p.nom)); if (mes.length) z.push(el("h2", {}, "Mes produits"), el("div", { class: "puces" }, mes.map(puce)));
       for (const [rayon, l] of Object.entries(CATALOGUE)) { const v = l.filter(ok); if (v.length) z.push(el("h2", {}, rayon), el("div", { class: "puces" }, v.map(nom => puce({ nom, rayon })))); }
+      if (q && deja.length) z.push(el("h2", {}, "Déjà dans la liste"), ...deja);
     }
     corps.replaceChildren(...z); corps.scrollTop = haut;
   }
@@ -3914,7 +4069,7 @@ function ajouter(onglet = "produits") {
 // ---------- gérer les recettes ----------
 function gererRecettes() {
   const fichier = el("input", { type: "file", accept: ".xlsx", hidden: true, "aria-label": "Fichier Excel" });
-  fichier.addEventListener("change", async () => { if (!fichier.files[0]) return; try { verifierImport(interpreterClasseur(await lireXlsx(fichier.files[0]), RAYONS)); } catch (e) { dire("Import impossible : " + e.message); } });
+  fichier.addEventListener("change", async () => { if (!fichier.files[0]) return; try { verifierImport(interpreterClasseur(await lireXlsx(fichier.files[0]), RAYONS, leRayon)); } catch (e) { dire("Import impossible : " + e.message); } });
   ouvrirDessus("Mes recettes", [el("div", { class: "barre" }, el("button", { class: "on", clic: () => editer({ nom: "", minutes: 30, ingredients: [] }) }, "Nouvelle"), el("button", { clic: () => fichier.click() }, "Importer un Excel"), el("a", { class: "bouton", href: AUTONOME ? "recettes-modele.xlsx" : "/ecran/modele", download: "recettes-modele.xlsx" }, "Télécharger l'Excel à remplir"), fichier),
     el("div", { class: "zone" }, el("div", { class: "choix" }, RECETTES.map(x => el("button", { clic: () => editer(x) }, x.nom, el("br"), el("span", { class: "petit doux" }, `${x.minutes} min, ${x.ingredients.length} ingrédients`)))))]);
 }
@@ -3929,12 +4084,12 @@ function editer(origine) {
     zone.replaceChildren(...x.ingredients.map((i, k) => {
       const q = el("input", { class: "champ", type: "number", step: "any", min: 0, value: Math.round(i.quantite * pour * 100) / 100, style: "width:88px;text-align:center", "aria-label": "Quantité de " + i.nom }), n = el("input", { type: "text", value: i.nom, placeholder: "Ingrédient", maxlength: 80, "aria-label": "Ingrédient" });
       const u = el("select", { class: "champ", "aria-label": "Unité" }, [["g", "g"], ["ml", "ml"], ["piece", "pièce"]].map(([v, l]) => el("option", { value: v, selected: v === i.unite }, l))), ra = el("select", { class: "champ", style: "width:128px", "aria-label": "Rayon" }, RAYONS.map(v => el("option", { value: v, selected: v === i.rayon }, v)));
-      q.addEventListener("change", () => { i.quantite = Math.max(0, Number(q.value) || 0) / pour; }); const idees = el("div", { class: "idees", role: "group", "aria-label": "Suggestions" });
+      q.addEventListener("change", () => { i.quantite = Math.max(0, Number(q.value) || 0) / pour; }); const idees = el("div", { class: "idees", role: "group", "aria-label": "Suggestions" }); let nomVu = sansAccent(i.nom);
       const prendre = c => { i.nom = c.nom; i.unite = c.unite; i.rayon = c.rayon; if (i.neuf) i.quantite = c.quantite; i.neuf = false; remplir(); };
       const proposer = () => { const l = suggererIngredients(connus, n.value, x.ingredients.filter(o => o !== i).map(o => o.nom)); idees.replaceChildren(...(l.length === 1 && l[0].nom === n.value ? [] : l).map(c => { const b = el("button", { clic: () => prendre(c) }, c.nom, c.recettes || c.courses ? el("span", { class: "doux petit" }, "  " + (c.recettes ? c.recettes + (c.recettes > 1 ? " recettes" : " recette") : "courses")) : null); b.addEventListener("pointerdown", e => e.preventDefault()); return b; })); };
       n.addEventListener("input", () => { i.nom = n.value; proposer(); }); n.addEventListener("focus", () => { proposer(); setTimeout(() => n.scrollIntoView({ block: "nearest" }), 300); });
       n.addEventListener("keydown", e => { if (e.key === "Enter" && idees.firstChild) { e.preventDefault(); idees.firstChild.click(); } });
-      n.addEventListener("blur", () => { idees.replaceChildren(); const c = connus.get(sansAccent(n.value)); if (c && c.nom !== n.value) { i.nom = c.nom; n.value = c.nom; } }); u.addEventListener("change", () => { i.unite = u.value; }); ra.addEventListener("change", () => { i.rayon = ra.value; });
+      n.addEventListener("blur", () => { idees.replaceChildren(); const c = connus.get(sansAccent(n.value)); if (c && c.nom !== n.value) { i.nom = c.nom; n.value = c.nom; } if (n.value.trim() && sansAccent(n.value) !== nomVu && !i.choisi) { nomVu = sansAccent(n.value); const r = c ? c.rayon : leRayon(n.value); if (r !== "Autres") { i.rayon = r; ra.value = r; } } }); u.addEventListener("change", () => { i.unite = u.value; }); ra.addEventListener("change", () => { i.rayon = ra.value; i.choisi = true; });
       const bouge = s => { i.quantite = Math.max(0, i.quantite + s * pas(i) / pour); remplir(); };
       return el("div", { class: "ligne ing" }, n, el("button", { "aria-label": "Moins", clic: () => bouge(-1) }, "−"), q, el("button", { "aria-label": "Plus", clic: () => bouge(1) }, "+"), u, ra, el("button", { "aria-label": "Retirer " + i.nom, clic: () => { x.ingredients.splice(k, 1); remplir(); } }, "✕"), idees);
     }), el("button", { clic: () => { x.ingredients.push({ nom: "", quantite: 100 / pour, unite: "g", rayon: "Épicerie", neuf: true }); remplir(); zone.scrollTop = 1e6; [...zone.querySelectorAll("input[type=text]")].pop().focus(); } }, "+ Ingrédient")); zone.scrollTop = h;
