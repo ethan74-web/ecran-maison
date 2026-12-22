@@ -105,7 +105,7 @@ input[type=text]{height:44px;border-radius:10px;border:1px solid var(--trait);ba
 .mag{background:var(--s1);border-radius:12px;padding:10px 13px;margin-bottom:8px;display:grid;gap:4px}.mag .tete{display:flex;gap:10px;align-items:baseline}.mag .tete span:last-child{margin-left:auto;font-weight:600;font-size:19px}
 .total3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}.total3>div{background:var(--s2);border-radius:12px;padding:8px 12px}.total3 b{display:block;font-size:22px}
 a.lien{color:var(--eau)}a.bouton{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;background:var(--s2);color:var(--texte);text-decoration:none}
-.ligne.ing{flex-wrap:wrap}
+.ligne.ing{flex-wrap:wrap}.idees{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px}.idees:empty{display:none}.idees button{min-height:44px;background:var(--s2);border:1px solid var(--eau)}
 @media (max-width:700px) and (orientation:portrait){.ligne.ing{border-bottom:1px solid var(--trait);padding-bottom:8px}.ligne.ing input[type=text],.barre input.nomrec{flex:1 0 100%}}
 /* veille */
 #veille{position:absolute;inset:0;background:var(--fond);z-index:10;padding:24px 32px;display:flex;flex-direction:column;align-items:stretch;cursor:pointer;border-radius:0;text-align:left;width:800px;height:480px;font-weight:400}
@@ -146,6 +146,197 @@ nav{order:2;grid-template-rows:none;grid-template-columns:repeat(5,1fr)}
 <button id="veille" hidden aria-label="Écran de veille. Toucher pour revenir au menu."></button>
 <div id="message" role="status" hidden></div>
 </div></div>
+<script>
+// ---------- liste de courses : calculs partagés par la page et par Node-RED ----------
+const RAYONS = ["Fruits et légumes", "Boucherie et poisson", "Frais", "Épicerie", "Surgelés", "Petit-déjeuner", "Boissons", "Maison", "Autres"];
+const sansAccent = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/gi, "oe").replace(/æ/gi, "ae").toLowerCase().trim();
+function quantite(q, unite) {
+  if (unite === "piece") return "× " + Math.ceil(q - 1e-9);
+  const v = Math.ceil((q - 1e-9) / 10) * 10, [petit, grand] = unite === "g" ? ["g", "kg"] : ["ml", "l"];
+  return v >= 1000 ? (v / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " " + grand : v + " " + petit;
+}
+// Les recettes changées sur l'écran sont gardées à part : recettes.json reste l'original. null = supprimée
+const fusionRecettes = (base, perso) => [...base.filter(r => !(r.id in perso)), ...Object.entries(perso).filter(x => x[1]).map(([id, r]) => ({ ...r, id }))].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+function calculerListe(etat, recettes) {
+  const total = new Map(), livre = new Map(recettes.map(r => [r.id, r]));
+  for (const r of [...Object.values(etat.repas), ...etat.plats]) for (const ing of (livre.get(r.id) || { ingredients: [] }).ingredients) {
+    const k = ing.nom + "|" + ing.unite, t = total.get(k) || { nom: ing.nom, unite: ing.unite, rayon: ing.rayon, q: 0 };
+    t.q += ing.quantite * r.personnes; total.set(k, t);
+  }
+  const liste = [...total.values()].map(t => ({ nom: t.nom, rayon: t.rayon, q: t.q, unite: t.unite, quantite: quantite(t.q, t.unite) }));
+  for (const a of etat.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: a.rayon, q: a.n || 1, unite: "piece", marque: !!a.marque, quantite: a.n > 1 ? "× " + a.n : "" });
+  return liste;
+}
+// ---------- ingrédients proposés pendant la saisie d'une recette ----------
+// Nom:unité:quantité courante pour une personne. Tes recettes et tes courses passent avant cette liste.
+const INGREDIENTS = {
+  "Fruits et légumes": "Ail:piece:0.5,Asperges:g:200,Aubergines:g:200,Avocat:piece:0.5,Bananes:piece:1,Basilic:piece:0.25,Betteraves:g:100,Blettes:g:200,Brocoli:g:200,Butternut:g:250,Carottes:g:120,Céleri:g:80,Champignons:g:120,Chou blanc:g:150,Chou-fleur:g:200,Choux de Bruxelles:g:200,Ciboulette:piece:0.25,Citron:piece:0.5,Citron vert:piece:0.5,Clémentines:piece:2,Concombre:piece:0.25,Coriandre:piece:0.25,Courge:g:250,Courgettes:g:200,Échalotes:piece:1,Endives:piece:2,Épinards:g:200,Fenouil:piece:0.5,Fraises:g:125,Framboises:g:80,Gingembre:g:10,Haricots verts:g:150,Kiwi:piece:1,Mâche:g:50,Mangue:piece:0.5,Menthe:piece:0.25,Navets:g:150,Oignon:piece:0.5,Oignon rouge:piece:0.5,Oranges:piece:1,Panais:g:150,Patate douce:g:200,Persil:piece:0.25,Petits pois:g:120,Poireau:piece:1,Poires:piece:1,Poivrons:piece:0.5,Pommes:piece:1,Pommes de terre:g:250,Potimarron:g:250,Radis:piece:0.25,Raisin:g:120,Romarin:piece:0.25,Roquette:g:40,Salade verte:piece:0.25,Thym:piece:0.25,Tomates:g:150,Tomates cerises:g:100",
+  "Boucherie et poisson": "Agneau:g:180,Bacon:g:40,Bavette:g:150,Blanc de poulet:g:130,Bœuf à mijoter:g:180,Bœuf haché:g:125,Boudin noir:piece:1,Cabillaud:g:150,Canard:g:180,Chair à saucisse:g:120,Chipolatas:piece:2,Chorizo:g:40,Côte de porc:piece:1,Crevettes:g:120,Cuisse de poulet:piece:1,Diots:piece:2,Escalope de dinde:g:130,Filet mignon:g:150,Merguez:piece:2,Moules:g:500,Pavé de saumon:piece:1,Poulet entier:piece:0.25,Rôti de porc:g:180,Saucisse de Morteau:piece:0.5,Saucisse de Toulouse:piece:1,Saumon fumé:g:60,Steak:piece:1,Steak haché:piece:1,Thon frais:g:150,Truite:piece:1,Veau:g:160",
+  "Frais": "Beurre:g:15,Chèvre:g:40,Comté:g:40,Crème fraîche:g:50,Crème liquide:ml:80,Emmental râpé:g:30,Feta:g:50,Fromage à raclette:g:200,Fromage blanc:g:100,Fromage frais:g:40,Gnocchis:g:200,Jambon blanc:piece:1,Jambon cru:piece:2,Lait:ml:150,Lardons:g:50,Mascarpone:g:60,Mozzarella:piece:0.5,Œufs:piece:2,Parmesan:g:20,Pâte à pizza:piece:0.5,Pâte brisée:piece:0.25,Pâte feuilletée:piece:0.25,Ravioles:g:150,Reblochon:g:120,Ricotta:g:60,Roquefort:g:30,Skyr:g:150,Tofu:g:120,Tomme:g:40,Yaourts:piece:1",
+  "Épicerie": "Amandes:g:20,Anchois:g:15,Bouillon cube:piece:0.5,Boulgour:g:70,Câpres:g:10,Chapelure:g:20,Chocolat noir:g:40,Concentré de tomate:g:15,Coquillettes:g:100,Cornichons:g:20,Couscous:g:70,Cumin:g:2,Curry:g:3,Farine:g:60,Flocons d'avoine:g:50,Galettes de sarrasin:piece:2,Haricots blancs:g:120,Haricots rouges:g:120,Herbes de Provence:g:2,Huile d'olive:ml:15,Huile de tournesol:ml:15,Lait de coco:ml:100,Lasagnes:g:80,Lentilles:g:70,Lentilles corail:g:70,Levure chimique:g:3,Levure de boulanger:g:4,Maïs:g:70,Maïzena:g:8,Mayonnaise:g:20,Miel:g:15,Moutarde:g:10,Noisettes:g:20,Noix:g:20,Nouilles:g:80,Olives:g:30,Paprika:g:2,Pain:g:80,Pain burger:piece:1,Pain de mie:piece:2,Pâte de curry:g:15,Pâtes:g:100,Pesto:g:40,Pignons de pin:g:10,Pois cassés:g:70,Pois chiches:g:120,Poivre:g:1,Polenta:g:70,Quinoa:g:70,Riz:g:70,Riz arborio:g:80,Riz basmati:g:70,Sardines en boîte:piece:0.5,Sauce soja:ml:15,Sauce tomate:g:120,Sel:g:2,Semoule:g:70,Spaghetti:g:100,Sucre:g:20,Sucre vanillé:g:4,Tagliatelles:g:100,Thon en boîte:g:70,Tomates pelées:g:150,Tortillas:piece:2,Vermicelles de riz:g:60,Vinaigre balsamique:ml:10,Vin blanc:ml:50,Vin rouge:ml:80",
+  "Surgelés": "Épinards surgelés:g:200,Frites:g:200,Fruits rouges surgelés:g:80,Glace:g:80,Légumes pour wok:g:200,Petits pois surgelés:g:120,Poêlée de légumes:g:200,Poisson pané:piece:2"
+};
+// Réunit tes recettes, tes courses, puis le catalogue et la liste ci-dessus. Un même ingrédient garde un seul nom : ses quantités s'additionnent
+function baseIngredients(recettes, catalogue, produits, courses = []) {
+  const base = new Map(), mettre = (nom, unite, q, rayon) => { const k = sansAccent(nom); if (!k) return null; if (!base.has(k)) base.set(k, { nom, unite, quantite: q, rayon, recettes: 0, courses: false }); return base.get(k); };
+  for (const r of recettes) for (const i of r.ingredients) { const x = mettre(i.nom, i.unite, i.quantite, i.rayon); if (x) x.recettes++; }
+  const generaux = new Map(); for (const [rayon, l] of Object.entries(INGREDIENTS)) for (const x of l.split(",")) { const [nom, u, q] = x.split(":"); generaux.set(sansAccent(nom), [nom, u, Number(q), rayon]); }
+  for (const p of [...courses, ...produits]) if (p.rayon !== "Maison") { const g = generaux.get(sansAccent(p.nom)), x = g ? mettre(...g) : mettre(p.nom, "piece", 1, p.rayon); if (x) x.courses = true; }
+  for (const g of generaux.values()) mettre(...g);
+  for (const [rayon, l] of Object.entries(catalogue)) if (rayon !== "Maison") for (const nom of l) mettre(nom, "piece", 1, rayon);
+  return base;
+}
+// Nombre de fautes entre deux mots (lettre en trop, manquante, changée ou inversée), abandonné au-delà de max
+function fautes(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return 99;
+  let avant = [], ligne = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) { n[j] = Math.min(ligne[j] + 1, n[j - 1] + 1, ligne[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) n[j] = Math.min(n[j], avant[j - 2] + 1); } avant = ligne; ligne = n; }
+  return ligne[b.length];
+}
+// Recherche tolérante : chaque mot tapé doit se retrouver, dans n'importe quel ordre, même avec une faute. Sans texte : les plus utilisés
+function suggererIngredients(base, texte, exclus = [], max = 6) {
+  const decouper = s => s.split(/[^a-z0-9]+/).filter(Boolean), q = sansAccent(texte), mots = decouper(q), non = new Set(exclus.map(sansAccent)), utile = x => x.recettes + (x.courses ? 1 : 0);
+  const note = k => {
+    if (!mots.length) return 0; if (k.startsWith(q)) return 0;
+    const m = decouper(k); let pire = 0;
+    for (const t of mots) {
+      const permis = t.length >= 7 ? 2 : t.length >= 4 ? 1 : 0; let n = 9;
+      for (const w of m) { if (w.startsWith(t)) n = Math.min(n, 1); else if (t.length > 2 && w.includes(t)) n = Math.min(n, 2); else if (permis) { const f = Math.min(fautes(t, w, permis), fautes(t, w.slice(0, t.length), permis)); if (f <= permis) n = Math.min(n, 3 + f); } }
+      pire = Math.max(pire, n);
+    }
+    return pire;
+  };
+  return [...base].map(([k, x]) => [note(k), x, k]).filter(([n, x, k]) => n < 9 && !non.has(k) && (mots.length || utile(x))).sort((a, b) => a[0] - b[0] || utile(b[1]) - utile(a[1]) || a[1].nom.localeCompare(b[1].nom, "fr")).slice(0, max).map(x => x[1]);
+}
+// ---------- où acheter : calculs purs, sans affichage (testés par test_courses.js) ----------
+// Niveaux de prix par enseigne, base 100 = E.Leclerc.
+// "publié" : Que Choisir, palmarès de décembre 2026 (drives) ; Lidl et Aldi : enquête de février 2025, autre panier.
+// Une enseigne "inconnue" est comptée cher exprès : elle ne doit pas être conseillée sur une supposition.
+// "estimé" : classés entre Leclerc et Auchan par Que Choisir, mais sans chiffre publié. "inconnu" : aucune donnée trouvée.
+const ENSEIGNES = {
+  "Leclerc Express": [104, "estimé", /leclerc express/i], "Auchan Supermarché": [113, "publié", /auchan (super|piéton|city|my)|^my auchan/i], "Netto": [110, "inconnu", /\bnetto\b/i],
+  "E.Leclerc": [100, "publié", /leclerc/i], "Lidl": [98, "publié 2025", /\blidl/i], "Aldi": [102, "publié 2025", /\baldi/i],
+  "Hyper U": [102, "estimé", /hyper\s*u\b/i], "Intermarché": [102, "estimé", /intermarch/i], "Super U": [103, "estimé", /(super|march[ée]|syst[èe]me)\s*u\b|\bu express/i],
+  "Auchan": [106, "publié", /auchan/i], "Carrefour": [107, "publié", /^carrefour( planet)?$/i], "Carrefour Market": [110, "inconnu", /carrefour (market|contact|city|express|proximit)/i],
+  "Grand Frais": [110, "inconnu", /grand frais/i], "Casino": [115, "inconnu", /casino|spar|vival/i], "Monoprix": [120, "inconnu", /monoprix|monop/i], "Bio": [130, "inconnu", /biocoop|naturalia|la vie claire|satoriz|bio c/i]
+};
+const SANS_MARQUES = ["Lidl", "Aldi"];                       // peu de grandes marques en rayon
+const enseigneDe = (nom, marque) => { for (const t of [marque, nom]) for (const [k, v] of Object.entries(ENSEIGNES)) if (t && v[2].test(t)) return k; return null; };
+
+// Prix indicatifs chez Leclerc (€ par kg, par litre ou par pièce) : ordres de grandeur écrits à la main, à corriger avec tes tickets
+const PRIX_REPERE = { "Pâtes": 1.6, "Bœuf haché": 14, "Sauce tomate": 3, "Oignon": .3, "Emmental râpé": 9, "Lardons": 9, "Œufs": .28, "Parmesan": 20, "Pâte brisée": 1.3, "Crème fraîche": 5, "Salade verte": 1.2, "Cuisse de poulet": 1.6, "Riz": 2.4, "Haricots verts": 3, "Blanc de poulet": 13, "Lait de coco": 5, "Pâte de curry": 18, "Haricots rouges": 3, "Tomates pelées": 2.2, "Pavé de saumon": 3.6, "Brocoli": 2.8, "Pommes de terre": 1.5, "Citron": .5, "Poisson pané": .5, "Lait": 1.1, "Beurre": 10, "Champignons": 5, "Carottes": 1.4, "Poireau": .6, "Pain": 4, "Fromage à tartiner": 9, "Lentilles": 3.5, "Saucisse de Toulouse": 1.6, "Reblochon": 6, "Courgettes": 2.6, "Jambon blanc": .7, "Pâte à pizza": 1.5, "Mozzarella": 1.1, "Pain de mie": .1, "Croûtons": 9, "Semoule": 2.2, "Pois chiches": 3, "Nouilles": 4, "Poêlée de légumes": 4.5, "Sauce soja": 9, "Riz arborio": 4, "Galettes de sarrasin": .5,
+  "Café": 4.5, "Thé": 2.5, "Céréales": 3, "Confiture": 2.2, "Jus d'orange": 2.2, "Yaourts": 2, "Fromage": 3.5, "Pommes": 3, "Bananes": 2, "Clémentines": 3.5, "Tomates": 3.5, "Ail": 1, "Huile d'olive": 9, "Sel": .8, "Sucre": 1.6, "Farine": 1.1, "Chocolat": 2.2, "Biscuits": 2, "Eau": 2.5, "Papier toilette": 4, "Essuie-tout": 3, "Liquide vaisselle": 2, "Lessive": 8, "Sacs poubelle": 2.5, "Savon": 2, "Dentifrice": 2.2 };
+const PRIX_DEFAUT = 2.5;
+
+// Prix d'une ligne de la liste dans une enseigne. Ton prix relevé passe avant tout, puis il est transposé aux autres enseignes.
+function prixLigne(x, enseigne, cfg) {
+  const releves = (cfg.prix || {})[x.nom] || {}, indice = e => (cfg.indices || {})[e] ?? (ENSEIGNES[e] || [110])[0], q = x.unite === "g" || x.unite === "ml" ? x.q / 1000 : x.q || 1;
+  if (releves[enseigne] != null) return { prix: releves[enseigne] * q, source: "ticket" };
+  if (x.marque && SANS_MARQUES.includes(enseigne)) return { prix: Infinity, source: "absent" };
+  const connus = Object.entries(releves).filter(([e]) => ENSEIGNES[e]);
+  if (connus.length) return { prix: connus.reduce((s, [e, p]) => s + p / indice(e), 0) / connus.length * indice(enseigne) * q, source: "ticket transposé" };
+  const repere = PRIX_REPERE[x.nom];
+  return { prix: (repere ?? PRIX_DEFAUT) * q * indice(enseigne) / 100, source: repere == null ? "inconnu" : "repère" };
+}
+// km[i][j] : distances, 0 = domicile, i = magasin i-1. Renvoie le meilleur choix pour 1, 2 et 3 magasins, et celui conseillé.
+function planMagasins(liste, magasins, km, cfg) {
+  const euroKm = cfg.conso / 100 * cfg.litre, n = magasins.length, lignes = magasins.map(m => liste.map(x => prixLigne(x, m.enseigne, cfg)));
+  const tour = ids => { const s = ids.map(i => i + 1); let best = Infinity; const p = (reste, pos, d) => { if (d >= best) return; if (!reste.length) { best = Math.min(best, d + km[pos][0]); return; } reste.forEach((v, k) => p(reste.filter((_, z) => z !== k), v, d + km[pos][v])); }; p(s, 0, 0); return best; };
+  const evaluer = ids => {
+    let courses = 0; const parts = ids.map(() => []), absents = [];
+    liste.forEach((x, l) => { let b = -1; ids.forEach((m, k) => { if (b < 0 || lignes[m][l].prix < lignes[ids[b]][l].prix) b = k; }); if (!isFinite(lignes[ids[b]][l].prix)) { absents.push(x.nom); return; } courses += lignes[ids[b]][l].prix; parts[b].push({ ...x, ...lignes[ids[b]][l] }); });
+    const d = tour(ids); return { ids, courses, km: d, essence: d * euroKm, total: courses + d * euroKm, parts, absents };
+  };
+  const meilleurs = [null, null, null], tous = [];
+  const mieux = (a, b) => !b || a.absents.length < b.absents.length || (a.absents.length === b.absents.length && a.total < b.total);
+  for (let i = 0; i < n; i++) { const a = evaluer([i]); tous.push(a); if (mieux(a, meilleurs[0])) meilleurs[0] = a;
+    for (let j = i + 1; j < n; j++) { const b = evaluer([i, j]); if (b.parts.every(p => p.length) && mieux(b, meilleurs[1])) meilleurs[1] = b;
+      for (let k = j + 1; k < n; k++) { const c = evaluer([i, j, k]); if (c.parts.every(p => p.length) && mieux(c, meilleurs[2])) meilleurs[2] = c; } } }
+  // Un arrêt de plus doit valoir le coup : trouver un article manquant, ou économiser au moins cfg.arret euros
+  let conseil = 1; for (const k of [2, 3]) { const a = meilleurs[conseil - 1], b = meilleurs[k - 1]; if (a && b && (b.absents.length < a.absents.length || (b.absents.length === a.absents.length && a.total - b.total >= cfg.arret * (k - conseil)))) conseil = k; }
+  tous.sort((a, b) => a.absents.length - b.absents.length || a.total - b.total);
+  return { meilleurs, conseil, classement: tous };
+}
+// Magasins habituellement ouverts ? (règle générale : dimanche matin seulement, fermés les 25 décembre et 1er janvier)
+const ouvertHabituel = d => { const h = d.getHours() + d.getMinutes() / 60, j = d.getDate(), m = d.getMonth(); return h >= 8.5 && h < (d.getDay() === 0 ? 12.5 : 19.5) && !(m === 11 && j === 25) && !(m === 0 && j === 1); };
+// Plus il y a du monde, plus un arrêt supplémentaire coûte de temps : son seuil va de 1 à 3 fois le réglage
+const seuilArret = (arret, foule) => arret * (1 + foule / 50);
+// Affluence HABITUELLE (0 à 100) : règle générale écrite à la main, PAS une mesure du magasin
+function affluence(date) {
+  const j = date.getDay(), h = date.getHours() + date.getMinutes() / 60, pic = (c, l, f) => f * Math.exp(-(((h - c) / l) ** 2));
+  let v = j === 6 ? pic(11, 1.8, 85) + pic(16, 2.2, 90) : j === 0 ? pic(10.8, 1.3, 85) : pic(11, 1.3, 40) + pic(12.5, .8, 25) + pic(17.8, 1.4, j === 5 ? 90 : 70) + 12;
+  const m = date.getMonth(), d = date.getDate(); if (m === 11 && ((d >= 19 && d <= 24) || d >= 29)) v = v * 1.25 + 20;      // fêtes
+  return Math.round(Math.min(100, v));
+}
+function creneauxCalmes(depuis, jours = 3) {
+  const l = []; for (let k = 0; k < jours; k++) { const c = []; for (let h = 9; h <= 19; h++) { const t = new Date(depuis); t.setDate(t.getDate() + k); t.setHours(h, 0, 0, 0); if (t <= depuis || !ouvertHabituel(t)) continue; c.push({ t, v: affluence(t) }); } if (c.length) l.push(c.reduce((a, b) => b.v < a.v ? b : a)); }
+  return l;
+}
+// ---------- lecture d'un fichier Excel (.xlsx) dans le navigateur, sans bibliothèque ----------
+async function lireXlsx(fichier) {
+  const o = new Uint8Array(await fichier.arrayBuffer()), v = new DataView(o.buffer); let f = o.length - 22;
+  while (f >= 0 && v.getUint32(f, true) !== 0x06054b50) f--;
+  if (f < 0) throw new Error("ce n'est pas un fichier Excel .xlsx");
+  const entrees = {}; let p = v.getUint32(f + 16, true);
+  for (let k = v.getUint16(f + 10, true); k > 0; k--) {          // sommaire de l'archive
+    const nl = v.getUint16(p + 28, true), nom = new TextDecoder().decode(o.subarray(p + 46, p + 46 + nl));
+    entrees[nom] = { mode: v.getUint16(p + 10, true), taille: v.getUint32(p + 20, true), reel: v.getUint32(p + 24, true), debut: v.getUint32(p + 42, true) };
+    p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  }
+  const xml = async nom => {
+    const e = entrees[nom]; if (!e) return null; if (e.reel > 2e7) throw new Error("fichier trop gros");
+    const d = e.debut + 30 + v.getUint16(e.debut + 26, true) + v.getUint16(e.debut + 28, true), brut = o.subarray(d, d + e.taille);
+    const t = e.mode === 0 ? new TextDecoder().decode(brut) : await new Response(new Blob([brut]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    return new DOMParser().parseFromString(t, "application/xml");
+  };
+  const tous = (x, n) => [...x.getElementsByTagNameNS("*", n)], livre = await xml("xl/workbook.xml"), liens = await xml("xl/_rels/workbook.xml.rels"), ss = await xml("xl/sharedStrings.xml");
+  if (!livre || !liens) throw new Error("fichier Excel illisible");
+  const texte = x => tous(x, "t").filter(t => t.parentNode.localName !== "rPh").map(t => t.textContent).join(""), chaines = ss ? tous(ss, "si").map(texte) : [], feuilles = {};
+  for (const s of tous(livre, "sheet")) {
+    const id = [...s.attributes].find(a => a.localName === "id" && a.name !== "id")?.value, cible = tous(liens, "Relationship").find(r => r.getAttribute("Id") === id)?.getAttribute("Target"); if (!cible) continue;
+    const x = await xml(cible.startsWith("/") ? cible.slice(1) : "xl/" + cible), lignes = []; if (!x) continue;
+    for (const r of tous(x, "row")) {
+      const l = []; for (const c of tous(r, "c")) {
+        let col = 0; for (const ch of (c.getAttribute("r") || "A").replace(/\d/g, "")) col = col * 26 + ch.charCodeAt(0) - 64;
+        const t = c.getAttribute("t"), val = tous(c, "v")[0]?.textContent; l[col - 1] = t === "s" ? chaines[Number(val)] : t === "inlineStr" ? texte(c) : t === "str" ? val : val == null || val === "" ? "" : Number(val);
+      }
+      lignes.push({ n: Number(r.getAttribute("r")) || lignes.length + 1, c: Array.from(l, y => y ?? "") });
+    }
+    feuilles[s.getAttribute("name")] = lignes;
+  }
+  return feuilles;
+}
+// Transforme les feuilles en recettes et produits, en expliquant chaque ligne refusée
+function interpreterClasseur(feuilles, rayons) {
+  const plat = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(), nombre = x => typeof x === "number" ? x : x === "" ? NaN : Number(String(x).replace(",", ".").replace(/[^\d.]/g, ""));
+  const UNITES = { g: ["g", 1], gramme: ["g", 1], grammes: ["g", 1], kg: ["g", 1000], ml: ["ml", 1], cl: ["ml", 10], l: ["ml", 1000], litre: ["ml", 1000], litres: ["ml", 1000], piece: ["piece", 1], pieces: ["piece", 1], "": ["piece", 1] };
+  const rayon = x => rayons.find(r => plat(r) === plat(x)) || "Autres", erreurs = [], recettes = new Map(), produits = [], trouver = n => Object.entries(feuilles).find(([k]) => plat(k) === n)?.[1];
+  const table = (lignes, obligatoires) => { const i = (lignes || []).findIndex(l => obligatoires.every(o => l.c.some(x => plat(x).startsWith(o)))); if (i < 0) return null; const tete = lignes[i].c.map(plat); return lignes.slice(i + 1).map(l => ({ n: l.n, lire: d => { const k = tete.findIndex(t => t.startsWith(d)); return k < 0 ? "" : l.c[k] ?? ""; } })); };
+  const R = table(trouver("recettes"), ["recette", "ingredient", "quantite"]); let courante = null;
+  if (!R) erreurs.push("Feuille « Recettes » absente, ou ses titres de colonnes ont changé.");
+  for (const l of R || []) {
+    const nom = String(l.lire("recette")).trim(), ing = String(l.lire("ingredient")).trim(); if (!nom && !ing) continue;
+    if (nom && plat(nom) !== plat(courante?.nom)) {
+      const pers = nombre(l.lire("pour")), min = nombre(l.lire("temps"));
+      courante = recettes.get(plat(nom)) || { nom: nom.slice(0, 80), minutes: min > 0 ? Math.round(min) : 30, pers: pers > 0 ? pers : NaN, ingredients: [] };
+      if (!(courante.pers > 0)) { erreurs.push(`Ligne ${l.n} : « ${nom} », nombre de personnes manquant.`); courante.pers = NaN; }
+      recettes.set(plat(nom), courante);
+    }
+    if (!courante) { erreurs.push(`Ligne ${l.n} : ingrédient sans recette.`); continue; }
+    if (!ing) continue;
+    const q = nombre(l.lire("quantite")), u = UNITES[plat(l.lire("unite"))];
+    if (!(q > 0)) { erreurs.push(`Ligne ${l.n} : « ${ing} », quantité manquante.`); continue; }
+    if (!u) { erreurs.push(`Ligne ${l.n} : « ${ing} », unité « ${l.lire("unite")} » inconnue.`); continue; }
+    if (courante.pers > 0) courante.ingredients.push({ nom: ing.slice(0, 80), quantite: Math.round(q * u[1] / courante.pers * 1000) / 1000, unite: u[0], rayon: rayon(l.lire("rayon")) });
+  }
+  for (const l of table(trouver("produits"), ["produit"]) || []) {
+    const nom = String(l.lire("produit")).trim(); if (!nom) continue; const prix = nombre(l.lire("prix"));
+    produits.push({ nom: nom.slice(0, 80), rayon: rayon(l.lire("rayon")), marque: /^(oui|o|x|vrai|true|1)$/.test(plat(l.lire("grande"))), prix: prix > 0 ? prix : null, magasin: String(l.lire("magasin")).trim() });
+  }
+  const bonnes = [...recettes.values()].filter(r => r.ingredients.length).map(({ pers, ...r }) => r);
+  return { recettes: bonnes, produits, erreurs };
+}
+</script>
 <script>
 //---------------------------------------------------------------------
 //
@@ -2438,137 +2629,6 @@ var qrcode = function() {
 
 </script>
 <script>
-// ---------- où acheter : calculs purs, sans affichage (testés par test_courses.js) ----------
-// Niveaux de prix par enseigne, base 100 = E.Leclerc.
-// "publié" : Que Choisir, palmarès de décembre 2026 (drives) ; Lidl et Aldi : enquête de février 2025, autre panier.
-// Une enseigne "inconnue" est comptée cher exprès : elle ne doit pas être conseillée sur une supposition.
-// "estimé" : classés entre Leclerc et Auchan par Que Choisir, mais sans chiffre publié. "inconnu" : aucune donnée trouvée.
-const ENSEIGNES = {
-  "Leclerc Express": [104, "estimé", /leclerc express/i], "Auchan Supermarché": [113, "publié", /auchan (super|piéton|city|my)|^my auchan/i], "Netto": [110, "inconnu", /\bnetto\b/i],
-  "E.Leclerc": [100, "publié", /leclerc/i], "Lidl": [98, "publié 2025", /\blidl/i], "Aldi": [102, "publié 2025", /\baldi/i],
-  "Hyper U": [102, "estimé", /hyper\s*u\b/i], "Intermarché": [102, "estimé", /intermarch/i], "Super U": [103, "estimé", /(super|march[ée]|syst[èe]me)\s*u\b|\bu express/i],
-  "Auchan": [106, "publié", /auchan/i], "Carrefour": [107, "publié", /^carrefour( planet)?$/i], "Carrefour Market": [110, "inconnu", /carrefour (market|contact|city|express|proximit)/i],
-  "Grand Frais": [110, "inconnu", /grand frais/i], "Casino": [115, "inconnu", /casino|spar|vival/i], "Monoprix": [120, "inconnu", /monoprix|monop/i], "Bio": [130, "inconnu", /biocoop|naturalia|la vie claire|satoriz|bio c/i]
-};
-const SANS_MARQUES = ["Lidl", "Aldi"];                       // peu de grandes marques en rayon
-const enseigneDe = (nom, marque) => { for (const t of [marque, nom]) for (const [k, v] of Object.entries(ENSEIGNES)) if (t && v[2].test(t)) return k; return null; };
-
-// Prix indicatifs chez Leclerc (€ par kg, par litre ou par pièce) : ordres de grandeur écrits à la main, à corriger avec tes tickets
-const PRIX_REPERE = { "Pâtes": 1.6, "Bœuf haché": 14, "Sauce tomate": 3, "Oignon": .3, "Emmental râpé": 9, "Lardons": 9, "Œufs": .28, "Parmesan": 20, "Pâte brisée": 1.3, "Crème fraîche": 5, "Salade verte": 1.2, "Cuisse de poulet": 1.6, "Riz": 2.4, "Haricots verts": 3, "Blanc de poulet": 13, "Lait de coco": 5, "Pâte de curry": 18, "Haricots rouges": 3, "Tomates pelées": 2.2, "Pavé de saumon": 3.6, "Brocoli": 2.8, "Pommes de terre": 1.5, "Citron": .5, "Poisson pané": .5, "Lait": 1.1, "Beurre": 10, "Champignons": 5, "Carottes": 1.4, "Poireau": .6, "Pain": 4, "Fromage à tartiner": 9, "Lentilles": 3.5, "Saucisse de Toulouse": 1.6, "Reblochon": 6, "Courgettes": 2.6, "Jambon blanc": .7, "Pâte à pizza": 1.5, "Mozzarella": 1.1, "Pain de mie": .1, "Croûtons": 9, "Semoule": 2.2, "Pois chiches": 3, "Nouilles": 4, "Poêlée de légumes": 4.5, "Sauce soja": 9, "Riz arborio": 4, "Galettes de sarrasin": .5,
-  "Café": 4.5, "Thé": 2.5, "Céréales": 3, "Confiture": 2.2, "Jus d'orange": 2.2, "Yaourts": 2, "Fromage": 3.5, "Pommes": 3, "Bananes": 2, "Clémentines": 3.5, "Tomates": 3.5, "Ail": 1, "Huile d'olive": 9, "Sel": .8, "Sucre": 1.6, "Farine": 1.1, "Chocolat": 2.2, "Biscuits": 2, "Eau": 2.5, "Papier toilette": 4, "Essuie-tout": 3, "Liquide vaisselle": 2, "Lessive": 8, "Sacs poubelle": 2.5, "Savon": 2, "Dentifrice": 2.2 };
-const PRIX_DEFAUT = 2.5;
-
-// Prix d'une ligne de la liste dans une enseigne. Ton prix relevé passe avant tout, puis il est transposé aux autres enseignes.
-function prixLigne(x, enseigne, cfg) {
-  const releves = (cfg.prix || {})[x.nom] || {}, indice = e => (cfg.indices || {})[e] ?? (ENSEIGNES[e] || [110])[0], q = x.unite === "g" || x.unite === "ml" ? x.q / 1000 : x.q || 1;
-  if (releves[enseigne] != null) return { prix: releves[enseigne] * q, source: "ticket" };
-  if (x.marque && SANS_MARQUES.includes(enseigne)) return { prix: Infinity, source: "absent" };
-  const connus = Object.entries(releves).filter(([e]) => ENSEIGNES[e]);
-  if (connus.length) return { prix: connus.reduce((s, [e, p]) => s + p / indice(e), 0) / connus.length * indice(enseigne) * q, source: "ticket transposé" };
-  const repere = PRIX_REPERE[x.nom];
-  return { prix: (repere ?? PRIX_DEFAUT) * q * indice(enseigne) / 100, source: repere == null ? "inconnu" : "repère" };
-}
-// km[i][j] : distances, 0 = domicile, i = magasin i-1. Renvoie le meilleur choix pour 1, 2 et 3 magasins, et celui conseillé.
-function planMagasins(liste, magasins, km, cfg) {
-  const euroKm = cfg.conso / 100 * cfg.litre, n = magasins.length, lignes = magasins.map(m => liste.map(x => prixLigne(x, m.enseigne, cfg)));
-  const tour = ids => { const s = ids.map(i => i + 1); let best = Infinity; const p = (reste, pos, d) => { if (d >= best) return; if (!reste.length) { best = Math.min(best, d + km[pos][0]); return; } reste.forEach((v, k) => p(reste.filter((_, z) => z !== k), v, d + km[pos][v])); }; p(s, 0, 0); return best; };
-  const evaluer = ids => {
-    let courses = 0; const parts = ids.map(() => []), absents = [];
-    liste.forEach((x, l) => { let b = -1; ids.forEach((m, k) => { if (b < 0 || lignes[m][l].prix < lignes[ids[b]][l].prix) b = k; }); if (!isFinite(lignes[ids[b]][l].prix)) { absents.push(x.nom); return; } courses += lignes[ids[b]][l].prix; parts[b].push({ ...x, ...lignes[ids[b]][l] }); });
-    const d = tour(ids); return { ids, courses, km: d, essence: d * euroKm, total: courses + d * euroKm, parts, absents };
-  };
-  const meilleurs = [null, null, null], tous = [];
-  const mieux = (a, b) => !b || a.absents.length < b.absents.length || (a.absents.length === b.absents.length && a.total < b.total);
-  for (let i = 0; i < n; i++) { const a = evaluer([i]); tous.push(a); if (mieux(a, meilleurs[0])) meilleurs[0] = a;
-    for (let j = i + 1; j < n; j++) { const b = evaluer([i, j]); if (b.parts.every(p => p.length) && mieux(b, meilleurs[1])) meilleurs[1] = b;
-      for (let k = j + 1; k < n; k++) { const c = evaluer([i, j, k]); if (c.parts.every(p => p.length) && mieux(c, meilleurs[2])) meilleurs[2] = c; } } }
-  // Un arrêt de plus doit valoir le coup : trouver un article manquant, ou économiser au moins cfg.arret euros
-  let conseil = 1; for (const k of [2, 3]) { const a = meilleurs[conseil - 1], b = meilleurs[k - 1]; if (a && b && (b.absents.length < a.absents.length || (b.absents.length === a.absents.length && a.total - b.total >= cfg.arret * (k - conseil)))) conseil = k; }
-  tous.sort((a, b) => a.absents.length - b.absents.length || a.total - b.total);
-  return { meilleurs, conseil, classement: tous };
-}
-// Magasins habituellement ouverts ? (règle générale : dimanche matin seulement, fermés les 25 décembre et 1er janvier)
-const ouvertHabituel = d => { const h = d.getHours() + d.getMinutes() / 60, j = d.getDate(), m = d.getMonth(); return h >= 8.5 && h < (d.getDay() === 0 ? 12.5 : 19.5) && !(m === 11 && j === 25) && !(m === 0 && j === 1); };
-// Plus il y a du monde, plus un arrêt supplémentaire coûte de temps : son seuil va de 1 à 3 fois le réglage
-const seuilArret = (arret, foule) => arret * (1 + foule / 50);
-// Affluence HABITUELLE (0 à 100) : règle générale écrite à la main, PAS une mesure du magasin
-function affluence(date) {
-  const j = date.getDay(), h = date.getHours() + date.getMinutes() / 60, pic = (c, l, f) => f * Math.exp(-(((h - c) / l) ** 2));
-  let v = j === 6 ? pic(11, 1.8, 85) + pic(16, 2.2, 90) : j === 0 ? pic(10.8, 1.3, 85) : pic(11, 1.3, 40) + pic(12.5, .8, 25) + pic(17.8, 1.4, j === 5 ? 90 : 70) + 12;
-  const m = date.getMonth(), d = date.getDate(); if (m === 11 && ((d >= 19 && d <= 24) || d >= 29)) v = v * 1.25 + 20;      // fêtes
-  return Math.round(Math.min(100, v));
-}
-function creneauxCalmes(depuis, jours = 3) {
-  const l = []; for (let k = 0; k < jours; k++) { const c = []; for (let h = 9; h <= 19; h++) { const t = new Date(depuis); t.setDate(t.getDate() + k); t.setHours(h, 0, 0, 0); if (t <= depuis || !ouvertHabituel(t)) continue; c.push({ t, v: affluence(t) }); } if (c.length) l.push(c.reduce((a, b) => b.v < a.v ? b : a)); }
-  return l;
-}
-if (typeof module !== "undefined") module.exports = { ENSEIGNES, enseigneDe, prixLigne, planMagasins, affluence, creneauxCalmes, ouvertHabituel, seuilArret };
-// ---------- lecture d'un fichier Excel (.xlsx) dans le navigateur, sans bibliothèque ----------
-async function lireXlsx(fichier) {
-  const o = new Uint8Array(await fichier.arrayBuffer()), v = new DataView(o.buffer); let f = o.length - 22;
-  while (f >= 0 && v.getUint32(f, true) !== 0x06054b50) f--;
-  if (f < 0) throw new Error("ce n'est pas un fichier Excel .xlsx");
-  const entrees = {}; let p = v.getUint32(f + 16, true);
-  for (let k = v.getUint16(f + 10, true); k > 0; k--) {          // sommaire de l'archive
-    const nl = v.getUint16(p + 28, true), nom = new TextDecoder().decode(o.subarray(p + 46, p + 46 + nl));
-    entrees[nom] = { mode: v.getUint16(p + 10, true), taille: v.getUint32(p + 20, true), reel: v.getUint32(p + 24, true), debut: v.getUint32(p + 42, true) };
-    p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
-  }
-  const xml = async nom => {
-    const e = entrees[nom]; if (!e) return null; if (e.reel > 2e7) throw new Error("fichier trop gros");
-    const d = e.debut + 30 + v.getUint16(e.debut + 26, true) + v.getUint16(e.debut + 28, true), brut = o.subarray(d, d + e.taille);
-    const t = e.mode === 0 ? new TextDecoder().decode(brut) : await new Response(new Blob([brut]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
-    return new DOMParser().parseFromString(t, "application/xml");
-  };
-  const tous = (x, n) => [...x.getElementsByTagNameNS("*", n)], livre = await xml("xl/workbook.xml"), liens = await xml("xl/_rels/workbook.xml.rels"), ss = await xml("xl/sharedStrings.xml");
-  if (!livre || !liens) throw new Error("fichier Excel illisible");
-  const texte = x => tous(x, "t").filter(t => t.parentNode.localName !== "rPh").map(t => t.textContent).join(""), chaines = ss ? tous(ss, "si").map(texte) : [], feuilles = {};
-  for (const s of tous(livre, "sheet")) {
-    const id = [...s.attributes].find(a => a.localName === "id" && a.name !== "id")?.value, cible = tous(liens, "Relationship").find(r => r.getAttribute("Id") === id)?.getAttribute("Target"); if (!cible) continue;
-    const x = await xml(cible.startsWith("/") ? cible.slice(1) : "xl/" + cible), lignes = []; if (!x) continue;
-    for (const r of tous(x, "row")) {
-      const l = []; for (const c of tous(r, "c")) {
-        let col = 0; for (const ch of (c.getAttribute("r") || "A").replace(/\d/g, "")) col = col * 26 + ch.charCodeAt(0) - 64;
-        const t = c.getAttribute("t"), val = tous(c, "v")[0]?.textContent; l[col - 1] = t === "s" ? chaines[Number(val)] : t === "inlineStr" ? texte(c) : t === "str" ? val : val == null || val === "" ? "" : Number(val);
-      }
-      lignes.push({ n: Number(r.getAttribute("r")) || lignes.length + 1, c: Array.from(l, y => y ?? "") });
-    }
-    feuilles[s.getAttribute("name")] = lignes;
-  }
-  return feuilles;
-}
-// Transforme les feuilles en recettes et produits, en expliquant chaque ligne refusée
-function interpreterClasseur(feuilles, rayons) {
-  const plat = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(), nombre = x => typeof x === "number" ? x : x === "" ? NaN : Number(String(x).replace(",", ".").replace(/[^\d.]/g, ""));
-  const UNITES = { g: ["g", 1], gramme: ["g", 1], grammes: ["g", 1], kg: ["g", 1000], ml: ["ml", 1], cl: ["ml", 10], l: ["ml", 1000], litre: ["ml", 1000], litres: ["ml", 1000], piece: ["piece", 1], pieces: ["piece", 1], "": ["piece", 1] };
-  const rayon = x => rayons.find(r => plat(r) === plat(x)) || "Autres", erreurs = [], recettes = new Map(), produits = [], trouver = n => Object.entries(feuilles).find(([k]) => plat(k) === n)?.[1];
-  const table = (lignes, obligatoires) => { const i = (lignes || []).findIndex(l => obligatoires.every(o => l.c.some(x => plat(x).startsWith(o)))); if (i < 0) return null; const tete = lignes[i].c.map(plat); return lignes.slice(i + 1).map(l => ({ n: l.n, lire: d => { const k = tete.findIndex(t => t.startsWith(d)); return k < 0 ? "" : l.c[k] ?? ""; } })); };
-  const R = table(trouver("recettes"), ["recette", "ingredient", "quantite"]); let courante = null;
-  if (!R) erreurs.push("Feuille « Recettes » absente, ou ses titres de colonnes ont changé.");
-  for (const l of R || []) {
-    const nom = String(l.lire("recette")).trim(), ing = String(l.lire("ingredient")).trim(); if (!nom && !ing) continue;
-    if (nom && plat(nom) !== plat(courante?.nom)) {
-      const pers = nombre(l.lire("pour")), min = nombre(l.lire("temps"));
-      courante = recettes.get(plat(nom)) || { nom: nom.slice(0, 80), minutes: min > 0 ? Math.round(min) : 30, pers: pers > 0 ? pers : NaN, ingredients: [] };
-      if (!(courante.pers > 0)) { erreurs.push(`Ligne ${l.n} : « ${nom} », nombre de personnes manquant.`); courante.pers = NaN; }
-      recettes.set(plat(nom), courante);
-    }
-    if (!courante) { erreurs.push(`Ligne ${l.n} : ingrédient sans recette.`); continue; }
-    if (!ing) continue;
-    const q = nombre(l.lire("quantite")), u = UNITES[plat(l.lire("unite"))];
-    if (!(q > 0)) { erreurs.push(`Ligne ${l.n} : « ${ing} », quantité manquante.`); continue; }
-    if (!u) { erreurs.push(`Ligne ${l.n} : « ${ing} », unité « ${l.lire("unite")} » inconnue.`); continue; }
-    if (courante.pers > 0) courante.ingredients.push({ nom: ing.slice(0, 80), quantite: Math.round(q * u[1] / courante.pers * 1000) / 1000, unite: u[0], rayon: rayon(l.lire("rayon")) });
-  }
-  for (const l of table(trouver("produits"), ["produit"]) || []) {
-    const nom = String(l.lire("produit")).trim(); if (!nom) continue; const prix = nombre(l.lire("prix"));
-    produits.push({ nom: nom.slice(0, 80), rayon: rayon(l.lire("rayon")), marque: /^(oui|o|x|vrai|true|1)$/.test(plat(l.lire("grande"))), prix: prix > 0 ? prix : null, magasin: String(l.lire("magasin")).trim() });
-  }
-  const bonnes = [...recettes.values()].filter(r => r.ingredients.length).map(({ pers, ...r }) => r);
-  return { recettes: bonnes, produits, erreurs };
-}
-</script>
-<script>
 "use strict";
 const $ = id => document.getElementById(id), VUE = $("vue");
 function el(nom, attrs, ...enfants) {
@@ -2675,7 +2735,7 @@ return [msg, null];
 // Sortie 1 : demande suivante. Sortie 2 : tout est reçu.
 if (msg.enCours) msg.recu[msg.enCours] = msg.statusCode === 200 && msg.payload && typeof msg.payload === "object" ? msg.payload : null;
 const suivante = msg.aFaire.shift();
-msg.headers = {}; msg.payload = null;
+msg.headers = msg.agent ? { "User-Agent": msg.agent } : {}; msg.payload = null;
 if (!suivante) { delete msg.enCours; delete msg.url; return [null, msg]; }
 msg.enCours = suivante[0]; msg.url = suivante[1];
 return [msg, null];
@@ -2829,15 +2889,19 @@ return msg;
 },
 "etat": function (msg, node, flow, env, fs) {
 // Lit (GET) ou enregistre (POST) les repas, les courses et les réglages de l'écran, dans etat.json
+// Lit etat.json et recettes.json, avec les valeurs par défaut
 const DOSSIER = env.get("DOSSIER"), FICHIER = DOSSIER + "/etat.json";
 const MAG = { domicile: null, rayon: 10, conso: 6.5, carburant: "e10", arret: 3, nb: 0, prix: {}, indices: {} };
-const vide = { personnes: 2, repas: {}, coches: [], ajouts: [], plats: [], perso: {}, produits: [], magasins: MAG, seuil: 90, lieu: 0,
+const vide = { v: 0, personnes: 2, repas: {}, coches: [], ajouts: [], plats: [], perso: {}, produits: [], magasins: MAG, seuil: 90, lieu: 0,
     lieux: [{ nom: "Paris", lat: 48.853, lon: 2.349, tz: "Europe/Paris", dep: "Paris" }] };
 const lire = (f, defaut) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return defaut; } };
+const lireEtat = () => { const lu = Object.assign({}, vide, lire(FICHIER, {})); lu.magasins = Object.assign({}, MAG, lu.magasins); return lu; };
 msg.headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 
 if (msg.req.method === "GET") {
-    const lu = Object.assign({}, vide, lire(FICHIER, {})); lu.magasins = Object.assign({}, MAG, lu.magasins);
+    const lu = lireEtat();
+    // Un écran qui a déjà cette version ne reçoit presque rien
+    if (msg.req.query && msg.req.query.v !== undefined && Number(msg.req.query.v) === lu.v) { msg.statusCode = 200; msg.payload = { v: lu.v, memes: true }; return msg; }
     const livre = lire(DOSSIER + "/recettes.json", null);
     msg.statusCode = livre ? 200 : 500;
     msg.payload = livre ? { etat: lu, recettes: livre.recettes, catalogue: livre.catalogue }
@@ -2850,6 +2914,9 @@ const borne = (x, a, b, d) => Number.isFinite(Number(x)) ? Math.min(b, Math.max(
 if (!String(msg.req.headers["content-type"] || "").startsWith("application/json") || typeof e.repas !== "object" || !Array.isArray(e.lieux)) {
     msg.statusCode = 400; msg.payload = { erreur: "état invalide" }; return msg;
 }
+// Deux écrans : si l'autre a enregistré entre-temps, on refuse au lieu d'effacer son changement
+const versionActuelle = Number(lire(FICHIER, {}).v) || 0;
+if (e.v !== undefined && Number(e.v) !== versionActuelle) { msg.statusCode = 409; msg.payload = { erreur: "modifié sur un autre écran", v: versionActuelle }; return msg; }
 const repas = {};
 for (let j = 0; j < 7; j++) for (const q of ["midi", "soir"]) {
     const r = (e.repas || {})[j + "-" + q];
@@ -2858,6 +2925,7 @@ for (let j = 0; j < 7; j++) for (const q of ["midi", "soir"]) {
 const lieux = e.lieux.slice(0, 8).filter(l => l && Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180)
     .map(l => ({ nom: texte(l.nom, 60), lat: Number(l.lat), lon: Number(l.lon), tz: texte(l.tz, 60), dep: texte(l.dep, 60) }));
 const propre = {
+    v: versionActuelle + 1,
     personnes: borne(e.personnes, 1, 12, 2), repas: repas,
     coches: (e.coches || []).slice(0, 300).map(x => texte(x, 80)),
     ajouts: (e.ajouts || []).slice(0, 200).map(a => ({ nom: texte(a.nom, 80), rayon: texte(a.rayon, 40), n: borne(a.n, 1, 99, 1), marque: a.marque === true })),
@@ -2874,7 +2942,7 @@ const propre = {
 try {
     fs.writeFileSync(FICHIER + ".tmp", JSON.stringify(propre, null, 1));   // écrit à côté puis remplace :
     fs.renameSync(FICHIER + ".tmp", FICHIER);                              // jamais de fichier à moitié écrit
-    msg.statusCode = 200; msg.payload = { ok: true };
+    msg.statusCode = 200; msg.payload = { ok: true, v: propre.v };
 } catch (err) { msg.statusCode = 500; msg.payload = { erreur: "enregistrement impossible" }; }
 return msg;
 },
@@ -3064,18 +3132,219 @@ for (const k of Object.keys(cache)) if (maintenant - cache[k].calcule > 12 * 360
 if (V && A) flow.set("vol", cache);       // incomplet : on ne garde pas, on réessaiera
 msg.statusCode = 200; msg.payload = r; delete msg.recu;
 return msg;
+},
+"achats": function (msg, node, flow, env, fs) {
+// Où acheter ? Appelée trois fois : 1 chercher les magasins et l'essence, 2 demander les trajets, 3 calculer.
+// Sortie 1 : questions à poser. Sortie 2 : réponse prête.
+// Lit etat.json et recettes.json, avec les valeurs par défaut
+const DOSSIER = env.get("DOSSIER"), FICHIER = DOSSIER + "/etat.json";
+const MAG = { domicile: null, rayon: 10, conso: 6.5, carburant: "e10", arret: 3, nb: 0, prix: {}, indices: {} };
+const vide = { v: 0, personnes: 2, repas: {}, coches: [], ajouts: [], plats: [], perso: {}, produits: [], magasins: MAG, seuil: 90, lieu: 0,
+    lieux: [{ nom: "Paris", lat: 48.853, lon: 2.349, tz: "Europe/Paris", dep: "Paris" }] };
+const lire = (f, defaut) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return defaut; } };
+const lireEtat = () => { const lu = Object.assign({}, vide, lire(FICHIER, {})); lu.magasins = Object.assign({}, MAG, lu.magasins); return lu; };
+// ---------- liste de courses : calculs partagés par la page et par Node-RED ----------
+const RAYONS = ["Fruits et légumes", "Boucherie et poisson", "Frais", "Épicerie", "Surgelés", "Petit-déjeuner", "Boissons", "Maison", "Autres"];
+const sansAccent = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/gi, "oe").replace(/æ/gi, "ae").toLowerCase().trim();
+function quantite(q, unite) {
+  if (unite === "piece") return "× " + Math.ceil(q - 1e-9);
+  const v = Math.ceil((q - 1e-9) / 10) * 10, [petit, grand] = unite === "g" ? ["g", "kg"] : ["ml", "l"];
+  return v >= 1000 ? (v / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " " + grand : v + " " + petit;
+}
+// Les recettes changées sur l'écran sont gardées à part : recettes.json reste l'original. null = supprimée
+const fusionRecettes = (base, perso) => [...base.filter(r => !(r.id in perso)), ...Object.entries(perso).filter(x => x[1]).map(([id, r]) => ({ ...r, id }))].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+function calculerListe(etat, recettes) {
+  const total = new Map(), livre = new Map(recettes.map(r => [r.id, r]));
+  for (const r of [...Object.values(etat.repas), ...etat.plats]) for (const ing of (livre.get(r.id) || { ingredients: [] }).ingredients) {
+    const k = ing.nom + "|" + ing.unite, t = total.get(k) || { nom: ing.nom, unite: ing.unite, rayon: ing.rayon, q: 0 };
+    t.q += ing.quantite * r.personnes; total.set(k, t);
+  }
+  const liste = [...total.values()].map(t => ({ nom: t.nom, rayon: t.rayon, q: t.q, unite: t.unite, quantite: quantite(t.q, t.unite) }));
+  for (const a of etat.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: a.rayon, q: a.n || 1, unite: "piece", marque: !!a.marque, quantite: a.n > 1 ? "× " + a.n : "" });
+  return liste;
+}
+// ---------- où acheter : calculs purs, sans affichage (testés par test_courses.js) ----------
+// Niveaux de prix par enseigne, base 100 = E.Leclerc.
+// "publié" : Que Choisir, palmarès de décembre 2026 (drives) ; Lidl et Aldi : enquête de février 2025, autre panier.
+// Une enseigne "inconnue" est comptée cher exprès : elle ne doit pas être conseillée sur une supposition.
+// "estimé" : classés entre Leclerc et Auchan par Que Choisir, mais sans chiffre publié. "inconnu" : aucune donnée trouvée.
+const ENSEIGNES = {
+  "Leclerc Express": [104, "estimé", /leclerc express/i], "Auchan Supermarché": [113, "publié", /auchan (super|piéton|city|my)|^my auchan/i], "Netto": [110, "inconnu", /\bnetto\b/i],
+  "E.Leclerc": [100, "publié", /leclerc/i], "Lidl": [98, "publié 2025", /\blidl/i], "Aldi": [102, "publié 2025", /\baldi/i],
+  "Hyper U": [102, "estimé", /hyper\s*u\b/i], "Intermarché": [102, "estimé", /intermarch/i], "Super U": [103, "estimé", /(super|march[ée]|syst[èe]me)\s*u\b|\bu express/i],
+  "Auchan": [106, "publié", /auchan/i], "Carrefour": [107, "publié", /^carrefour( planet)?$/i], "Carrefour Market": [110, "inconnu", /carrefour (market|contact|city|express|proximit)/i],
+  "Grand Frais": [110, "inconnu", /grand frais/i], "Casino": [115, "inconnu", /casino|spar|vival/i], "Monoprix": [120, "inconnu", /monoprix|monop/i], "Bio": [130, "inconnu", /biocoop|naturalia|la vie claire|satoriz|bio c/i]
+};
+const SANS_MARQUES = ["Lidl", "Aldi"];                       // peu de grandes marques en rayon
+const enseigneDe = (nom, marque) => { for (const t of [marque, nom]) for (const [k, v] of Object.entries(ENSEIGNES)) if (t && v[2].test(t)) return k; return null; };
+
+// Prix indicatifs chez Leclerc (€ par kg, par litre ou par pièce) : ordres de grandeur écrits à la main, à corriger avec tes tickets
+const PRIX_REPERE = { "Pâtes": 1.6, "Bœuf haché": 14, "Sauce tomate": 3, "Oignon": .3, "Emmental râpé": 9, "Lardons": 9, "Œufs": .28, "Parmesan": 20, "Pâte brisée": 1.3, "Crème fraîche": 5, "Salade verte": 1.2, "Cuisse de poulet": 1.6, "Riz": 2.4, "Haricots verts": 3, "Blanc de poulet": 13, "Lait de coco": 5, "Pâte de curry": 18, "Haricots rouges": 3, "Tomates pelées": 2.2, "Pavé de saumon": 3.6, "Brocoli": 2.8, "Pommes de terre": 1.5, "Citron": .5, "Poisson pané": .5, "Lait": 1.1, "Beurre": 10, "Champignons": 5, "Carottes": 1.4, "Poireau": .6, "Pain": 4, "Fromage à tartiner": 9, "Lentilles": 3.5, "Saucisse de Toulouse": 1.6, "Reblochon": 6, "Courgettes": 2.6, "Jambon blanc": .7, "Pâte à pizza": 1.5, "Mozzarella": 1.1, "Pain de mie": .1, "Croûtons": 9, "Semoule": 2.2, "Pois chiches": 3, "Nouilles": 4, "Poêlée de légumes": 4.5, "Sauce soja": 9, "Riz arborio": 4, "Galettes de sarrasin": .5,
+  "Café": 4.5, "Thé": 2.5, "Céréales": 3, "Confiture": 2.2, "Jus d'orange": 2.2, "Yaourts": 2, "Fromage": 3.5, "Pommes": 3, "Bananes": 2, "Clémentines": 3.5, "Tomates": 3.5, "Ail": 1, "Huile d'olive": 9, "Sel": .8, "Sucre": 1.6, "Farine": 1.1, "Chocolat": 2.2, "Biscuits": 2, "Eau": 2.5, "Papier toilette": 4, "Essuie-tout": 3, "Liquide vaisselle": 2, "Lessive": 8, "Sacs poubelle": 2.5, "Savon": 2, "Dentifrice": 2.2 };
+const PRIX_DEFAUT = 2.5;
+
+// Prix d'une ligne de la liste dans une enseigne. Ton prix relevé passe avant tout, puis il est transposé aux autres enseignes.
+function prixLigne(x, enseigne, cfg) {
+  const releves = (cfg.prix || {})[x.nom] || {}, indice = e => (cfg.indices || {})[e] ?? (ENSEIGNES[e] || [110])[0], q = x.unite === "g" || x.unite === "ml" ? x.q / 1000 : x.q || 1;
+  if (releves[enseigne] != null) return { prix: releves[enseigne] * q, source: "ticket" };
+  if (x.marque && SANS_MARQUES.includes(enseigne)) return { prix: Infinity, source: "absent" };
+  const connus = Object.entries(releves).filter(([e]) => ENSEIGNES[e]);
+  if (connus.length) return { prix: connus.reduce((s, [e, p]) => s + p / indice(e), 0) / connus.length * indice(enseigne) * q, source: "ticket transposé" };
+  const repere = PRIX_REPERE[x.nom];
+  return { prix: (repere ?? PRIX_DEFAUT) * q * indice(enseigne) / 100, source: repere == null ? "inconnu" : "repère" };
+}
+// km[i][j] : distances, 0 = domicile, i = magasin i-1. Renvoie le meilleur choix pour 1, 2 et 3 magasins, et celui conseillé.
+function planMagasins(liste, magasins, km, cfg) {
+  const euroKm = cfg.conso / 100 * cfg.litre, n = magasins.length, lignes = magasins.map(m => liste.map(x => prixLigne(x, m.enseigne, cfg)));
+  const tour = ids => { const s = ids.map(i => i + 1); let best = Infinity; const p = (reste, pos, d) => { if (d >= best) return; if (!reste.length) { best = Math.min(best, d + km[pos][0]); return; } reste.forEach((v, k) => p(reste.filter((_, z) => z !== k), v, d + km[pos][v])); }; p(s, 0, 0); return best; };
+  const evaluer = ids => {
+    let courses = 0; const parts = ids.map(() => []), absents = [];
+    liste.forEach((x, l) => { let b = -1; ids.forEach((m, k) => { if (b < 0 || lignes[m][l].prix < lignes[ids[b]][l].prix) b = k; }); if (!isFinite(lignes[ids[b]][l].prix)) { absents.push(x.nom); return; } courses += lignes[ids[b]][l].prix; parts[b].push({ ...x, ...lignes[ids[b]][l] }); });
+    const d = tour(ids); return { ids, courses, km: d, essence: d * euroKm, total: courses + d * euroKm, parts, absents };
+  };
+  const meilleurs = [null, null, null], tous = [];
+  const mieux = (a, b) => !b || a.absents.length < b.absents.length || (a.absents.length === b.absents.length && a.total < b.total);
+  for (let i = 0; i < n; i++) { const a = evaluer([i]); tous.push(a); if (mieux(a, meilleurs[0])) meilleurs[0] = a;
+    for (let j = i + 1; j < n; j++) { const b = evaluer([i, j]); if (b.parts.every(p => p.length) && mieux(b, meilleurs[1])) meilleurs[1] = b;
+      for (let k = j + 1; k < n; k++) { const c = evaluer([i, j, k]); if (c.parts.every(p => p.length) && mieux(c, meilleurs[2])) meilleurs[2] = c; } } }
+  // Un arrêt de plus doit valoir le coup : trouver un article manquant, ou économiser au moins cfg.arret euros
+  let conseil = 1; for (const k of [2, 3]) { const a = meilleurs[conseil - 1], b = meilleurs[k - 1]; if (a && b && (b.absents.length < a.absents.length || (b.absents.length === a.absents.length && a.total - b.total >= cfg.arret * (k - conseil)))) conseil = k; }
+  tous.sort((a, b) => a.absents.length - b.absents.length || a.total - b.total);
+  return { meilleurs, conseil, classement: tous };
+}
+// Magasins habituellement ouverts ? (règle générale : dimanche matin seulement, fermés les 25 décembre et 1er janvier)
+const ouvertHabituel = d => { const h = d.getHours() + d.getMinutes() / 60, j = d.getDate(), m = d.getMonth(); return h >= 8.5 && h < (d.getDay() === 0 ? 12.5 : 19.5) && !(m === 11 && j === 25) && !(m === 0 && j === 1); };
+// Plus il y a du monde, plus un arrêt supplémentaire coûte de temps : son seuil va de 1 à 3 fois le réglage
+const seuilArret = (arret, foule) => arret * (1 + foule / 50);
+// Affluence HABITUELLE (0 à 100) : règle générale écrite à la main, PAS une mesure du magasin
+function affluence(date) {
+  const j = date.getDay(), h = date.getHours() + date.getMinutes() / 60, pic = (c, l, f) => f * Math.exp(-(((h - c) / l) ** 2));
+  let v = j === 6 ? pic(11, 1.8, 85) + pic(16, 2.2, 90) : j === 0 ? pic(10.8, 1.3, 85) : pic(11, 1.3, 40) + pic(12.5, .8, 25) + pic(17.8, 1.4, j === 5 ? 90 : 70) + 12;
+  const m = date.getMonth(), d = date.getDate(); if (m === 11 && ((d >= 19 && d <= 24) || d >= 29)) v = v * 1.25 + 20;      // fêtes
+  return Math.round(Math.min(100, v));
+}
+function creneauxCalmes(depuis, jours = 3) {
+  const l = []; for (let k = 0; k < jours; k++) { const c = []; for (let h = 9; h <= 19; h++) { const t = new Date(depuis); t.setDate(t.getDate() + k); t.setHours(h, 0, 0, 0); if (t <= depuis || !ouvertHabituel(t)) continue; c.push({ t, v: affluence(t) }); } if (c.length) l.push(c.reduce((a, b) => b.v < a.v ? b : a)); }
+  return l;
+}
+const etat = lireEtat(), g = etat.magasins, chez = g.domicile || etat.lieux[etat.lieu] || etat.lieux[0], q = msg.req.query || {}, arrondi = x => Math.round(x * 100) / 100;
+const d = { lat: Number(chez.lat.toFixed(3)), lon: Number(chez.lon.toFixed(3)) };      // à 100 m environ : l'adresse exacte ne sort pas
+const cle = [d.lat, d.lon, g.rayon].join(), JOUR = 86400000, echec = (code, t) => { msg.headers = {}; msg.statusCode = code; msg.payload = { erreur: t }; return [null, msg]; };
+const garde = flow.get("magasins"), bonne = garde && garde.cle === cle, essence = flow.get("carburant"), cleEssence = cle + g.carburant;
+msg.etape = (msg.etape || 0) + 1; msg.agent = "EcranMaison/1.0"; msg.requestTimeout = 6000;
+const liste = calculerListe(etat, fusionRecettes(lire(DOSSIER + "/recettes.json", { recettes: [] }).recettes, etat.perso)).filter(x => !etat.coches.includes(x.nom));
+
+if (msg.etape === 1) {
+    if (!liste.length) return echec(400, "la liste est vide");
+    msg.recu = {}; msg.aFaire = [];
+    if (!bonne || Date.now() - garde.lu > (garde.horaires ? 14 : 1) * JOUR) {
+        const lieu = "lat=" + d.lat + "&lon=" + d.lon;
+        msg.aFaire.push(["photon", "https://photon.komoot.io/reverse?" + lieu + "&radius=" + g.rayon + "&limit=50&osm_tag=shop:supermarket&lang=fr"]);
+        msg.aFaire.push(["overpass", "https://overpass-api.de/api/interpreter?data=" + encodeURIComponent(`[out:json][timeout:5];nwr(around:${g.rayon * 1000},${d.lat},${d.lon})[shop=supermarket];out center tags 150;`)]);   // horaires en plus, souvent en panne
+    }
+    const c = g.carburant + "_prix";
+    if (!essence || essence.cle !== cleEssence || Date.now() - essence.lu > 6 * 3600000) msg.aFaire.push(["essence", `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records?select=${c}&where=${encodeURIComponent(`within_distance(geom,geom'POINT(${d.lon} ${d.lat})',12km) and ${c} is not null`)}&order_by=${c}&limit=20`]);
+    return [msg, null];
+}
+const vol = (a, b) => Math.hypot((a.lat - b.lat) * 111, (a.lon - b.lon) * 111 * Math.cos(a.lat * Math.PI / 180)), R = msg.recu;
+if (msg.etape === 2) {
+    if (R.essence && Array.isArray(R.essence.results)) { const l = R.essence.results.map(x => x[g.carburant + "_prix"]).filter(x => x > .3); if (l.length) flow.set("carburant", { cle: cleEssence, lu: Date.now(), litre: l[l.length >> 1], n: l.length }); }
+    let brut = null;
+    if (R.overpass && Array.isArray(R.overpass.elements) && R.overpass.elements.length) brut = R.overpass.elements.map(x => ({ lat: x.lat ?? (x.center || {}).lat, lon: x.lon ?? (x.center || {}).lon, nom: x.tags.name || x.tags.brand || "", marque: x.tags.brand, horaires: x.tags.opening_hours || "", ville: x.tags["addr:city"] || "" }));
+    else if (R.photon && Array.isArray(R.photon.features)) brut = R.photon.features.map(f => ({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], nom: f.properties.name || "", horaires: "", ville: f.properties.city || "" }));
+    msg.recu = {}; msg.aFaire = [];
+    if (brut) {
+        const parEnseigne = {};
+        msg.magasins = brut.map(m => ({ lat: m.lat, lon: m.lon, nom: String(m.nom).slice(0, 60), ville: m.ville, horaires: String(m.horaires).slice(0, 120), enseigne: enseigneDe(m.nom, m.marque) })).filter(m => m.lat && m.lon && m.enseigne).sort((a, b) => vol(d, a) - vol(d, b))
+            .filter((m, i, t) => !t.slice(0, i).some(o => o.enseigne === m.enseigne && vol(o, m) < .3)).filter(m => (parEnseigne[m.enseigne] = (parEnseigne[m.enseigne] || 0) + 1) <= 2).slice(0, 20);
+        if (!msg.magasins.length) return echec(404, "aucune enseigne connue à moins de " + g.rayon + " km");
+        msg.horaires = !!(R.overpass && R.overpass.elements && R.overpass.elements.length);
+        msg.aFaire.push(["trajets", "https://router.project-osrm.org/table/v1/driving/" + [d, ...msg.magasins].map(p => p.lon.toFixed(5) + "," + p.lat.toFixed(5)).join(";") + "?annotations=distance"]);
+    } else if (!bonne) return echec(502, "le service de cartes ne répond pas");
+    return [msg, null];
+}
+if (msg.magasins) {
+    const P = [d, ...msg.magasins], t = R.trajets && R.trajets.distances;
+    const juste = Array.isArray(t) && t.length === P.length && t.every(l => l.every(x => typeof x === "number"));
+    flow.set("magasins", { cle, lu: Date.now(), horaires: msg.horaires, estime: !juste, magasins: msg.magasins, km: juste ? t.map(l => l.map(m => m / 1000)) : P.map(a => P.map(b => 1.35 * vol(a, b))) });
+}
+const M = flow.get("magasins"), C = flow.get("carburant"), litre = C && C.cle === cleEssence ? C.litre : 1.9, maintenant = new Date(), creneaux = creneauxCalmes(maintenant), ouvert = ouvertHabituel(maintenant);
+const voulue = Number(q.quand), quand = voulue > maintenant - 3600000 && voulue < +maintenant + 8 * JOUR ? new Date(voulue) : ouvert || !creneaux.length ? maintenant : creneaux[0].t, foule = affluence(quand), seuil = seuilArret(g.arret, foule);
+const P = planMagasins(liste, M.magasins, M.km, { conso: g.conso, litre, arret: seuil, prix: g.prix, indices: g.indices }), nb = g.nb || P.conseil, plan = P.meilleurs[nb - 1], un = P.meilleurs[0];
+const r = { nb, conseil: P.conseil, foule, seuil: arrondi(seuil), ouvert, quand: quand === maintenant ? 0 : +quand, creneaux: creneaux.map(c => +c.t), litre, stations: C && C.cle === cleEssence ? C.n : 0, estime: M.estime };
+if (plan) {
+    const tout = plan.parts.flat();
+    Object.assign(r, { total: arrondi(plan.total), courses: arrondi(plan.courses), essence: arrondi(plan.essence), km: Math.round(plan.km * 10) / 10, gain: nb > 1 && un ? arrondi(un.total - plan.total) : 0, absents: plan.absents,
+        tickets: tout.filter(x => x.source.startsWith("ticket")).length, inconnus: tout.filter(x => x.source === "inconnu").length,
+        plan: plan.ids.map((id, k) => { const m = M.magasins[id]; return { nom: m.nom, ville: m.ville, km: Math.round(M.km[0][id + 1] * 10) / 10, prix: arrondi(plan.parts[k].reduce((s, x) => s + x.prix, 0)), niveau: g.indices[m.enseigne] != null ? "réglé par toi" : ENSEIGNES[m.enseigne][1], horaires: m.horaires, lat: m.lat, lon: m.lon, articles: plan.parts[k].map(x => x.nom) }; }) });
+}
+const tete = P.classement[0]; r.proches = P.classement.filter(c => c.absents.length === tete.absents.length && c.total <= tete.total * 1.05).length;
+r.classement = P.classement.slice(0, 8).map(c => [M.magasins[c.ids[0]].nom, Math.round(c.km * 5) / 10, arrondi(c.total), c.absents.length]);
+if (q.partie === "court") { r.classement = r.classement.slice(0, 3); (r.plan || []).forEach(m => { delete m.articles; delete m.lat; delete m.lon; }); }   // pour un vrai ESP32
+msg.headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }; msg.statusCode = 200; msg.payload = r;
+return [null, msg];
+},
+"recherche": function (msg, node, flow, env, fs) {
+// Recherche courte d'un produit (Open Food Facts) ou d'une adresse (Géoplateforme)
+const q = String(msg.req.query.q || "").trim().slice(0, 120); msg.adresse = /adresses$/.test(msg.req.path);
+msg.requestTimeout = 12000;
+if (q.length < 3) { msg.headers = {}; msg.statusCode = 200; msg.payload = []; return [null, msg]; }
+msg.headers = { "User-Agent": "EcranMaison/1.0" };
+const p = o => Object.entries(o).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&");
+msg.url = msg.adresse ? "https://data.geopf.fr/geocodage/search?" + p({ limit: 5, q })
+    : "https://world.openfoodfacts.org/cgi/search.pl?" + p({ search_terms: q, search_simple: 1, action: "process", json: 1, page_size: 12, cc: "fr", lc: "fr", sort_by: "unique_scans_n", fields: "product_name_fr,product_name,brands,quantity,categories_tags" });
+return [msg, null];
+},
+"recherche2": function (msg, node, flow, env, fs) {
+// ---------- liste de courses : calculs partagés par la page et par Node-RED ----------
+const RAYONS = ["Fruits et légumes", "Boucherie et poisson", "Frais", "Épicerie", "Surgelés", "Petit-déjeuner", "Boissons", "Maison", "Autres"];
+const sansAccent = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/gi, "oe").replace(/æ/gi, "ae").toLowerCase().trim();
+function quantite(q, unite) {
+  if (unite === "piece") return "× " + Math.ceil(q - 1e-9);
+  const v = Math.ceil((q - 1e-9) / 10) * 10, [petit, grand] = unite === "g" ? ["g", "kg"] : ["ml", "l"];
+  return v >= 1000 ? (v / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " " + grand : v + " " + petit;
+}
+// Les recettes changées sur l'écran sont gardées à part : recettes.json reste l'original. null = supprimée
+const fusionRecettes = (base, perso) => [...base.filter(r => !(r.id in perso)), ...Object.entries(perso).filter(x => x[1]).map(([id, r]) => ({ ...r, id }))].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+function calculerListe(etat, recettes) {
+  const total = new Map(), livre = new Map(recettes.map(r => [r.id, r]));
+  for (const r of [...Object.values(etat.repas), ...etat.plats]) for (const ing of (livre.get(r.id) || { ingredients: [] }).ingredients) {
+    const k = ing.nom + "|" + ing.unite, t = total.get(k) || { nom: ing.nom, unite: ing.unite, rayon: ing.rayon, q: 0 };
+    t.q += ing.quantite * r.personnes; total.set(k, t);
+  }
+  const liste = [...total.values()].map(t => ({ nom: t.nom, rayon: t.rayon, q: t.q, unite: t.unite, quantite: quantite(t.q, t.unite) }));
+  for (const a of etat.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: a.rayon, q: a.n || 1, unite: "piece", marque: !!a.marque, quantite: a.n > 1 ? "× " + a.n : "" });
+  return liste;
+}
+const d = msg.payload, ok = msg.statusCode === 200 && d && typeof d === "object"; msg.headers = {}; msg.statusCode = ok ? 200 : 502;
+if (!ok) msg.payload = { erreur: "recherche indisponible" };
+else if (msg.adresse) msg.payload = (d.features || []).map(f => ({ nom: String(f.properties.label).slice(0, 120), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] }));
+else msg.payload = [...new Map((d.products || []).map(p => {
+    const m = String(p.brands || "").split(",")[0].trim(), n = p.product_name_fr || p.product_name || "", c = p.categories_tags || [];
+    const nom = [m && !sansAccent(n).includes(sansAccent(m)) ? m : "", n, p.quantity].filter(Boolean).join(" ").slice(0, 80);
+    return [nom, { nom, marque: true, rayon: c.includes("en:beverages") ? "Boissons" : c.includes("en:frozen-foods") ? "Surgelés" : c.includes("en:dairies") ? "Frais" : "Épicerie" }];
+})).values()].filter(p => p.nom.length > 2);
+return msg;
 }};
 const lancer = (nom, msg) => FONCTIONS[nom](msg, noeudLocal, fluxLocal, envLocal, fsLocal);
+async function questions(msg) {
+  for (;;) {
+    const [demande, termine] = lancer("boucle", msg); if (termine) return termine;
+    msg = demande;
+    try { const r = await fetch(msg.url, { signal: AbortSignal.timeout(msg.requestTimeout || 30000) }); msg.statusCode = r.status; msg.payload = await r.json(); } catch { msg.statusCode = 0; msg.payload = null; }
+  }
+}
 async function chaine(debut, fin, req, sans) {
   const [suite, fini] = lancer(debut, { req });
   if (fini) return fini;
-  let msg = suite; msg.aFaire = msg.aFaire.filter(x => !sans.includes(x[0]));
-  for (;;) {
-    const [demande, termine] = lancer("boucle", msg);
-    if (termine) return lancer(fin, termine);
-    msg = demande;
-    try { const r = await fetch(msg.url); msg.statusCode = r.status; msg.payload = await r.json(); } catch { msg.statusCode = 0; msg.payload = null; }
-  }
+  suite.aFaire = suite.aFaire.filter(x => !sans.includes(x[0]));
+  return lancer(fin, await questions(suite));
+}
+async function achatsLocal(req) { let msg = { req }; for (;;) { const [suite, fini] = lancer("achats", msg); if (fini) return fini; msg = await questions(suite); } }
+async function recherche(req, avant, apres) {
+  const [s, f] = lancer(avant, { req }); if (f) return f;
+  try { const x = await fetch(s.url, { signal: AbortSignal.timeout(s.requestTimeout || 30000) }); s.statusCode = x.status; s.payload = await x.json(); } catch { s.statusCode = 0; s.payload = null; }
+  return lancer(apres, s);
 }
 const imageExiste = url => new Promise(ok => { const i = new Image(), t = setTimeout(() => ok(false), 12000); i.onload = () => { clearTimeout(t); ok(true); }; i.onerror = () => { clearTimeout(t); ok(false); }; i.src = url; });
 async function cartesLocales(req) {
@@ -3090,25 +3359,47 @@ async function cartesLocales(req) {
   return { statusCode: 502, payload: { erreur: "aucune carte récente trouvée" } };
 }
 async function apiLocale(url, corps) {
-  const [chemin, reste] = url.split("?"), req = { method: corps ? "POST" : "GET", headers: { "content-type": "application/json" }, query: Object.fromEntries(new URLSearchParams(reste || "")) };
+  const [chemin, reste] = url.split("?"), req = { path: "/ecran/" + chemin, method: corps ? "POST" : "GET", headers: { "content-type": "application/json" }, query: Object.fromEntries(new URLSearchParams(reste || "")) };
   let m;
   if (chemin === "etat") m = lancer("etat", { req, payload: corps && JSON.parse(JSON.stringify(corps)) });
   else if (chemin === "meteo") m = await chaine("demande", "calcul", req, ["vigilance"]);
   else if (chemin === "vol") m = await chaine("vol1", "vol2", req, ["metar"]);
   else if (chemin === "pression") m = await cartesLocales(req);
-  else { const [s, f] = lancer("villes", { req }); m = f; if (s) { const x = await fetch(s.url); m = lancer("villes2", { statusCode: x.status, payload: await x.json() }); } }
-  if (m.statusCode !== 200) throw new Error(m.payload.erreur || "erreur " + m.statusCode);
+  else if (chemin === "magasins") m = await achatsLocal(req);
+  else if (chemin === "produits" || chemin === "adresses") m = await recherche(req, "recherche", "recherche2");
+  else m = await recherche(req, "villes", "villes2");
+  if (m.statusCode !== 200) throw Object.assign(new Error(m.payload.erreur || "erreur " + m.statusCode), { statut: m.statusCode });
   return m.payload;
 }
 async function api(url, corps) {
   if (AUTONOME) return apiLocale(url, corps);
   const r = await fetch("/ecran/" + url, corps ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) } : { cache: "no-store" });
   const j = await r.json();
-  if (!r.ok) throw new Error(j.erreur || "erreur " + r.status);
+  if (!r.ok) throw Object.assign(new Error(j.erreur || "erreur " + r.status), { statut: r.status });
   return j;
 }
-let envoi;
-function garder() { clearTimeout(envoi); envoi = setTimeout(() => api("etat", E).catch(() => dire("Pas enregistré : Node-RED ne répond pas")), 400); }
+// Enregistrement : un seul envoi à la fois, avec le numéro de version pour ne pas effacer le changement d'un autre écran
+let envoi, enCours = null, aEnvoyer = false;
+function garder() { aEnvoyer = true; clearTimeout(envoi); envoi = setTimeout(enregistrer, 400); }
+async function enregistrer() {
+  clearTimeout(envoi); while (enCours) await enCours;
+  if (!aEnvoyer) return; aEnvoyer = false;
+  enCours = (async () => {
+    try { E.v = (await api("etat", E)).v; }
+    catch (e) {
+      if (e.statut === 409) { await relire(); fermerDessus(); if ($("veille").hidden) dessiner(); dire("Modifié sur un autre écran entre-temps : refais ton dernier changement"); }
+      else { aEnvoyer = true; dire("Pas encore enregistré : Node-RED ne répond pas"); }
+    }
+  })().catch(() => {}); await enCours; enCours = null;
+}
+async function relire() { const d = await api("etat"); E = d.etat; BASE = d.recettes; CATALOGUE = d.catalogue; majRecettes(); }
+// Toutes les 10 s, une question minuscule : la version a-t-elle changé ? Jamais pendant une saisie
+async function synchroniser() {
+  if (document.hidden || enCours) return;
+  if (aEnvoyer) return enregistrer();
+  if (!$("dessus").hidden) return;
+  try { const d = await api("etat?v=" + E.v); if (d.memes || aEnvoyer || enCours || !$("dessus").hidden) return; const avant = JSON.stringify(lieu()); E = d.etat; BASE = d.recettes; CATALOGUE = d.catalogue; majRecettes(); if (JSON.stringify(lieu()) !== avant) { METEO = null; VOL = null; chargerMeteo(); } if ($("veille").hidden) dessiner(); } catch { /* on réessaie dans 10 s */ }
+}
 async function chargerMeteo() {
   const l = lieu();
   try { const m = await api(`meteo?lat=${l.lat}&lon=${l.lon}&dep=${encodeURIComponent(l.dep || "")}`); if (l === lieu()) { METEO = m; erreurMeteo = null; } }
@@ -3386,8 +3677,7 @@ function carteSatellite(zone) {
 }
 
 // ---------- repas ----------
-// Les recettes changées sur l'écran sont gardées à part : recettes.json reste l'original
-function majRecettes() { RECETTES = [...BASE.filter(r => !(r.id in E.perso)), ...Object.entries(E.perso).filter(x => x[1]).map(([id, r]) => ({ ...r, id }))].sort((a, b) => a.nom.localeCompare(b.nom, "fr")); }
+function majRecettes() { RECETTES = fusionRecettes(BASE, E.perso); }
 const recette = id => RECETTES.find(r => r.id === id);
 const personnes = n => n + (n > 1 ? " personnes" : " personne");
 function stepper(valeur, changer) {
@@ -3414,22 +3704,7 @@ function choisir(j, q) {
 }
 
 // ---------- courses ----------
-function quantite(q, unite) {
-  if (unite === "piece") return "× " + Math.ceil(q - 1e-9);
-  const v = Math.ceil((q - 1e-9) / 10) * 10, [petit, grand] = unite === "g" ? ["g", "kg"] : ["ml", "l"];
-  return v >= 1000 ? (v / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " " + grand : v + " " + petit;
-}
-function listeCourses() {
-  const total = new Map();
-  for (const r of [...Object.values(E.repas), ...E.plats]) for (const ing of (recette(r.id) || { ingredients: [] }).ingredients) {
-    const k = ing.nom + "|" + ing.unite, t = total.get(k) || { nom: ing.nom, unite: ing.unite, rayon: ing.rayon, q: 0 };
-    t.q += ing.quantite * r.personnes; total.set(k, t);
-  }
-  const liste = [...total.values()].map(t => ({ nom: t.nom, rayon: t.rayon, q: t.q, unite: t.unite, quantite: quantite(t.q, t.unite) }));
-  for (const a of E.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: a.rayon, q: a.n || 1, unite: "piece", marque: !!a.marque, quantite: a.n > 1 ? "× " + a.n : "" });
-  return liste;
-}
-const RAYONS = ["Fruits et légumes", "Boucherie et poisson", "Frais", "Épicerie", "Surgelés", "Petit-déjeuner", "Boissons", "Maison", "Autres"];
+const listeCourses = () => calculerListe(E, RECETTES);
 function parRayon(liste) { return [...new Set([...RAYONS, ...liste.map(x => x.rayon)])].map(n => [n, liste.filter(x => x.rayon === n).sort((a, b) => a.nom.localeCompare(b.nom, "fr"))]).filter(x => x[1].length); }
 function vueCourses() {
   const liste = listeCourses(), reste = liste.filter(x => !E.coches.includes(x.nom));
@@ -3440,7 +3715,7 @@ function vueCourses() {
 }
 function ajouter(onglet = "produits") {
   const corps = el("div", { class: "zone" }), champ = el("input", { type: "text", placeholder: onglet === "produits" ? "Chercher ou écrire : eau volvic, lessive…" : "Chercher une recette…", maxlength: 80, "aria-label": "Chercher" });
-  const plat = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); let trouves = [], minuterie;
+  const plat = sansAccent; let trouves = [], minuterie;
   const mettre = (p, n) => { const i = E.ajouts.findIndex(a => a.nom === p.nom); if (n <= 0) { if (i >= 0) E.ajouts.splice(i, 1); } else if (i >= 0) E.ajouts[i].n = Math.min(99, n); else { E.ajouts.push({ nom: p.nom, rayon: p.rayon, n, marque: !!p.marque }); E.coches = E.coches.filter(x => x !== p.nom); } garder(); remplir(); };
   const nouveau = p => { if (!Object.values(CATALOGUE).flat().includes(p.nom) && !E.produits.some(x => x.nom === p.nom)) E.produits.push({ nom: p.nom, rayon: p.rayon, marque: !!p.marque }); mettre(p, (E.ajouts.find(a => a.nom === p.nom)?.n || 0) + 1); };
   const puce = p => el("button", { clic: () => nouveau(p) }, p.nom);
@@ -3462,9 +3737,8 @@ function ajouter(onglet = "produits") {
   async function chercher() {
     const q = champ.value.trim(); if (onglet !== "produits" || q.length < 3) { trouves = []; return; }
     try {
-      const d = await (await fetch("https://world.openfoodfacts.org/cgi/search.pl?" + new URLSearchParams({ search_terms: q, search_simple: 1, action: "process", json: 1, page_size: 12, cc: "fr", lc: "fr", sort_by: "unique_scans_n", fields: "product_name_fr,product_name,brands,quantity,categories_tags" }))).json();
-      if (q !== champ.value.trim()) return;
-      trouves = [...new Map((d.products || []).map(p => { const m = (p.brands || "").split(",")[0].trim(), n = p.product_name_fr || p.product_name || "", c = p.categories_tags || []; const nom = [m && !plat(n).includes(plat(m)) ? m : "", n, p.quantity].filter(Boolean).join(" ").slice(0, 80); return [nom, { nom, marque: true, rayon: c.includes("en:beverages") ? "Boissons" : c.includes("en:frozen-foods") ? "Surgelés" : c.includes("en:dairies") ? "Frais" : "Épicerie" }]; })).values()].filter(p => p.nom.length > 2); remplir();
+      const d = await api("produits?q=" + encodeURIComponent(q));
+      if (q === champ.value.trim()) { trouves = d; remplir(); }
     } catch { /* recherche en ligne indisponible : on garde l'ajout à la main */ }
   }
   champ.addEventListener("input", () => { trouves = []; remplir(); clearTimeout(minuterie); minuterie = setTimeout(chercher, 700); });
@@ -3480,9 +3754,9 @@ function gererRecettes() {
     el("div", { class: "zone" }, el("div", { class: "choix" }, RECETTES.map(x => el("button", { clic: () => editer(x) }, x.nom, el("br"), el("span", { class: "petit doux" }, `${x.minutes} min, ${x.ingredients.length} ingrédients`)))))]);
 }
 const nouvelId = nom => "r-" + nom.normalize("NFD").replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase().slice(0, 24) + "-" + Date.now().toString(36);
-const recettePropre = x => ({ nom: x.nom.trim().slice(0, 80), minutes: x.minutes, ingredients: x.ingredients.filter(i => i.nom.trim() && i.quantite > 0) });
+const recettePropre = x => ({ nom: x.nom.trim().slice(0, 80), minutes: x.minutes, ingredients: x.ingredients.filter(i => i.nom.trim() && i.quantite > 0).map(i => ({ nom: i.nom.trim(), quantite: i.quantite, unite: i.unite, rayon: i.rayon })) });
 function editer(origine) {
-  const x = JSON.parse(JSON.stringify(origine)); let pour = E.personnes; const zone = el("div", { class: "zone" });
+  const x = JSON.parse(JSON.stringify(origine)); let pour = E.personnes; const connus = baseIngredients(RECETTES, CATALOGUE, E.produits, E.ajouts), zone = el("div", { class: "zone" });
   const nom = el("input", { type: "text", value: x.nom, class: "nomrec", placeholder: "Nom de la recette", maxlength: 80, "aria-label": "Nom" }), min = el("input", { class: "champ", type: "number", min: 1, max: 600, value: x.minutes, style: "width:76px", "aria-label": "Minutes" });
   const pas = i => i.unite === "piece" ? .5 : i.quantite * pour >= 200 ? 50 : 10;
   function remplir() {
@@ -3490,10 +3764,15 @@ function editer(origine) {
     zone.replaceChildren(...x.ingredients.map((i, k) => {
       const q = el("input", { class: "champ", type: "number", step: "any", min: 0, value: Math.round(i.quantite * pour * 100) / 100, style: "width:88px;text-align:center", "aria-label": "Quantité de " + i.nom }), n = el("input", { type: "text", value: i.nom, placeholder: "Ingrédient", maxlength: 80, "aria-label": "Ingrédient" });
       const u = el("select", { class: "champ", "aria-label": "Unité" }, [["g", "g"], ["ml", "ml"], ["piece", "pièce"]].map(([v, l]) => el("option", { value: v, selected: v === i.unite }, l))), ra = el("select", { class: "champ", style: "width:128px", "aria-label": "Rayon" }, RAYONS.map(v => el("option", { value: v, selected: v === i.rayon }, v)));
-      q.addEventListener("change", () => { i.quantite = Math.max(0, Number(q.value) || 0) / pour; }); n.addEventListener("input", () => { i.nom = n.value; }); u.addEventListener("change", () => { i.unite = u.value; }); ra.addEventListener("change", () => { i.rayon = ra.value; });
+      q.addEventListener("change", () => { i.quantite = Math.max(0, Number(q.value) || 0) / pour; }); const idees = el("div", { class: "idees", role: "group", "aria-label": "Suggestions" });
+      const prendre = c => { i.nom = c.nom; i.unite = c.unite; i.rayon = c.rayon; if (i.neuf) i.quantite = c.quantite; i.neuf = false; remplir(); };
+      const proposer = () => { const l = suggererIngredients(connus, n.value, x.ingredients.filter(o => o !== i).map(o => o.nom)); idees.replaceChildren(...(l.length === 1 && l[0].nom === n.value ? [] : l).map(c => { const b = el("button", { clic: () => prendre(c) }, c.nom, c.recettes || c.courses ? el("span", { class: "doux petit" }, "  " + (c.recettes ? c.recettes + (c.recettes > 1 ? " recettes" : " recette") : "courses")) : null); b.addEventListener("pointerdown", e => e.preventDefault()); return b; })); };
+      n.addEventListener("input", () => { i.nom = n.value; proposer(); }); n.addEventListener("focus", () => { proposer(); setTimeout(() => n.scrollIntoView({ block: "nearest" }), 300); });
+      n.addEventListener("keydown", e => { if (e.key === "Enter" && idees.firstChild) { e.preventDefault(); idees.firstChild.click(); } });
+      n.addEventListener("blur", () => { idees.replaceChildren(); const c = connus.get(sansAccent(n.value)); if (c && c.nom !== n.value) { i.nom = c.nom; n.value = c.nom; } }); u.addEventListener("change", () => { i.unite = u.value; }); ra.addEventListener("change", () => { i.rayon = ra.value; });
       const bouge = s => { i.quantite = Math.max(0, i.quantite + s * pas(i) / pour); remplir(); };
-      return el("div", { class: "ligne ing" }, n, el("button", { "aria-label": "Moins", clic: () => bouge(-1) }, "−"), q, el("button", { "aria-label": "Plus", clic: () => bouge(1) }, "+"), u, ra, el("button", { "aria-label": "Retirer " + i.nom, clic: () => { x.ingredients.splice(k, 1); remplir(); } }, "✕"));
-    }), el("button", { clic: () => { x.ingredients.push({ nom: "", quantite: 100 / pour, unite: "g", rayon: "Épicerie" }); remplir(); zone.scrollTop = 1e6; } }, "+ Ingrédient")); zone.scrollTop = h;
+      return el("div", { class: "ligne ing" }, n, el("button", { "aria-label": "Moins", clic: () => bouge(-1) }, "−"), q, el("button", { "aria-label": "Plus", clic: () => bouge(1) }, "+"), u, ra, el("button", { "aria-label": "Retirer " + i.nom, clic: () => { x.ingredients.splice(k, 1); remplir(); } }, "✕"), idees);
+    }), el("button", { clic: () => { x.ingredients.push({ nom: "", quantite: 100 / pour, unite: "g", rayon: "Épicerie", neuf: true }); remplir(); zone.scrollTop = 1e6; [...zone.querySelectorAll("input[type=text]")].pop().focus(); } }, "+ Ingrédient")); zone.scrollTop = h;
   }
   const sauver = () => { x.nom = nom.value; x.minutes = Math.max(1, Math.min(600, Number(min.value) || 30)); const p = recettePropre(x); if (!p.nom || !p.ingredients.length) { dire("Il faut un nom et au moins un ingrédient"); return; } E.perso[origine.id || nouvelId(p.nom)] = p; majRecettes(); garder(); gererRecettes(); dire("Recette enregistrée"); };
   remplir(); ouvrirDessus(origine.id ? "Modifier la recette" : "Nouvelle recette", [el("div", { class: "barre" }, nom, min, el("span", { class: "doux" }, "min"), el("button", { class: "on", clic: sauver }, "Enregistrer"), origine.id ? el("button", { clic: () => confirmer(`Supprimer « ${origine.nom} » ?`, () => { E.perso[origine.id] = null; E.plats = E.plats.filter(p => p.id !== origine.id); for (const k in E.repas) if (E.repas[k].id === origine.id) delete E.repas[k]; majRecettes(); garder(); gererRecettes(); }) }, "Supprimer") : null),
@@ -3511,53 +3790,26 @@ function verifierImport({ recettes, produits, erreurs }) {
 }
 
 // ---------- où acheter ----------
-const G = () => E.magasins, euro = x => nb(x, 2) + " €";
-const domicile = () => G().domicile || lieu();
-async function jsonOu(urls, o) { let e; for (const u of urls) try { const r = await fetch(u, { signal: AbortSignal.timeout(12000), ...o }); if (r.ok) return await r.json(); e = new Error("réponse " + r.status); } catch (x) { e = x; } throw e; }
-// Position arrondie à 100 m environ avant d'être envoyée aux services de carte
-const autour = () => { const d = domicile(); return { lat: Number(d.lat.toFixed(3)), lon: Number(d.lon.toFixed(3)) }; };
-async function trouverMagasins() {
-  const d = autour(), cle = [d.lat.toFixed(3), d.lon.toFixed(3), G().rayon].join(), garde = JSON.parse(localStorage.getItem("magasins") || "null");
-  if (garde && garde.cle === cle && Date.now() - garde.lu < (garde.horaires ? 14 : 1) * 86400000) return garde;
-  // Deux accès aux mêmes données OpenStreetMap : Overpass donne aussi les horaires mais tombe souvent en panne, Photon est rapide
-  const q = `[out:json][timeout:25];nwr(around:${G().rayon * 1000},${d.lat},${d.lon})[shop=supermarket];out center tags 150;`, corps = () => ({ method: "POST", body: new URLSearchParams({ data: q }), signal: AbortSignal.timeout(7000) });
-  const complet = jsonOu(["https://overpass-api.de/api/interpreter"], corps()).then(j => j.elements.map(x => ({ lat: x.lat ?? x.center?.lat, lon: x.lon ?? x.center?.lon, nom: x.tags.name || x.tags.brand || "", marque: x.tags.brand, horaires: x.tags.opening_hours || "", ville: x.tags["addr:city"] || "" }))).catch(() => null);
-  const rapide = jsonOu([`https://photon.komoot.io/reverse?lat=${d.lat}&lon=${d.lon}&radius=${G().rayon}&limit=50&osm_tag=shop:supermarket&lang=fr`]).then(j => j.features.map(f => ({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], nom: f.properties.name || "", horaires: "", ville: f.properties.city || "" }))).catch(() => null);
-  const riche = await complet, brut = riche || await rapide;
-  if (!brut) { if (garde && garde.cle === cle) return garde; throw new Error("le service de cartes ne répond pas"); }
-  const vol = m => Math.hypot((m.lat - d.lat) * 111, (m.lon - d.lon) * 111 * Math.cos(d.lat * Math.PI / 180)), parEnseigne = {};
-  const l = brut.map(m => ({ ...m, enseigne: enseigneDe(m.nom, m.marque) })).filter(m => m.lat && m.enseigne).sort((a, b) => vol(a) - vol(b)).filter((m, i, t) => !t.slice(0, i).some(o => o.enseigne === m.enseigne && Math.hypot(o.lat - m.lat, o.lon - m.lon) < .003)).filter(m => (parEnseigne[m.enseigne] = (parEnseigne[m.enseigne] || 0) + 1) <= 2).slice(0, 20);
-  if (!l.length) throw new Error(`aucune enseigne connue à moins de ${G().rayon} km`);
-  let km, estime = false;
-  try { const t = await jsonOu([`https://router.project-osrm.org/table/v1/driving/${[d, ...l].map(p => p.lon.toFixed(5) + "," + p.lat.toFixed(5)).join(";")}?annotations=distance`]); km = t.distances.map(x => x.map(m => m / 1000)); }
-  catch { estime = true; const P = [d, ...l]; km = P.map(a => P.map(b => 1.35 * Math.hypot((a.lat - b.lat) * 111, (a.lon - b.lon) * 111 * Math.cos(a.lat * Math.PI / 180)))); }
-  const r = { cle, lu: Date.now(), horaires: !!riche, magasins: l, km, estime }; localStorage.setItem("magasins", JSON.stringify(r)); return r;
-}
-async function prixCarburant() {
-  const d = autour(), c = G().carburant + "_prix";
-  try { const j = await jsonOu([`https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records?select=ville,${c}&where=${encodeURIComponent(`within_distance(geom,geom'POINT(${d.lon} ${d.lat})',12km) and ${c} is not null`)}&order_by=${c}&limit=20`]); const l = j.results.map(x => x[c]).filter(x => x > .3); if (l.length) return { litre: l[l.length >> 1], source: `médiane de ${l.length} stations proches` }; } catch { /* valeur de secours */ }
-  return { litre: 1.9, source: "valeur par défaut, prix du jour indisponible" };
-}
-async function ouAcheter(depart = null) {
+const G = () => E.magasins, euro = x => nb(x, 2) + " €", domicile = () => G().domicile || lieu();
+async function ouAcheter(depart = 0) {
   const corps = el("div", { class: "zone" }, el("div", { class: "vide" }, "Je cherche les magasins et les trajets…")), choix = el("div", { class: "barre" });
-  ouvrirDessus("Où acheter ?", [choix, corps]);
-  const liste = listeCourses().filter(x => !E.coches.includes(x.nom)); let M, C;
-  try { [M, C] = await Promise.all([trouverMagasins(), prixCarburant()]); }
-  catch (e) { choix.replaceChildren(el("button", { clic: reglagesMagasins }, "Domicile et réglages")); corps.replaceChildren(el("div", { class: "vide" }, "Recherche impossible : " + (e instanceof TypeError ? "pas de connexion" : e.message) + ". Réessaie dans un moment.")); return; }
-  const calmes = creneauxCalmes(new Date()), maintenant = new Date(), ouvert = ouvertHabituel(maintenant);
-  const quand = depart || (ouvert || !calmes.length ? maintenant : calmes[0].t), foule = affluence(quand), cfg = { ...G(), litre: C.litre, arret: seuilArret(G().arret, foule) }, P = planMagasins(liste, M.magasins, M.km, cfg), voulu = G().nb || P.conseil, plan = P.meilleurs[voulu - 1];
-  choix.replaceChildren(el("span", { class: "doux" }, "Magasins"), ...[1, 2, 3].map(k => el("button", { class: k === voulu ? "on" : "", "aria-pressed": k === voulu, clic: () => { G().nb = k === P.conseil ? 0 : k; garder(); ouAcheter(depart); } }, k + (k === P.conseil ? " (conseillé)" : ""))), el("button", { class: "pousse", clic: reglagesMagasins }, "Domicile et réglages"));
-  if (!plan) { corps.replaceChildren(el("div", { class: "vide" }, `Aller dans ${voulu} magasins n'apporte rien ici : tout est au meilleur prix estimé dans un seul. Ajoute des prix de tes tickets pour affiner.`)); return; }
-  const un = P.meilleurs[0], inconnus = plan.parts.flat().filter(x => x.source === "inconnu").length, tickets = plan.parts.flat().filter(x => x.source.startsWith("ticket")).length;
-  corps.replaceChildren(...[el("div", { class: "total3" }, el("div", {}, el("span", { class: "doux petit" }, "Total estimé"), el("b", {}, euro(plan.total))), el("div", {}, el("span", { class: "doux petit" }, "Courses"), el("b", {}, euro(plan.courses))), el("div", {}, el("span", { class: "doux petit" }, `Essence, ${nb(plan.km, 1)} km aller-retour`), el("b", {}, euro(plan.essence)))),
-    voulu > 1 && un ? el("p", { class: "doux", style: "margin-bottom:8px" }, un.total - plan.total > 0 ? `${euro(un.total - plan.total)} de moins qu'avec un seul magasin.` : `${euro(plan.total - un.total)} de plus qu'avec un seul magasin.`) : null,
-    plan.ids.map((id, k) => { const m = M.magasins[id], [, fiab] = ENSEIGNES[m.enseigne], perso = G().indices[m.enseigne] != null; return el("div", { class: "mag" }, el("div", { class: "tete" }, el("b", {}, m.nom), el("span", { class: "doux petit" }, `${m.ville ? m.ville + ", " : ""}${nb(M.km[0][id + 1], 1)} km`), el("span", {}, euro(plan.parts[k].reduce((s, x) => s + x.prix, 0)))), el("div", { class: "petit doux" }, `Niveau de prix ${perso ? "réglé par toi" : fiab}` + (m.horaires ? `. Horaires : ${m.horaires}` : "")), voulu > 1 ? el("div", { class: "petit" }, plan.parts[k].map(x => x.nom).join(", ")) : null, el("a", { class: "lien petit", target: "_blank", rel: "noopener", href: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`${m.nom} ${m.lat.toFixed(5)},${m.lon.toFixed(5)}`) }, "Affluence en direct et itinéraire sur Google Maps")); }),
-    plan.absents.length ? el("p", { style: "color:var(--alerte)" }, "Risque de ne pas trouver : " + plan.absents.join(", ")) : null,
-    el("div", { class: "mag" }, el("b", {}, "Quand y aller ?"), el("div", { class: "puces" }, ouvert ? el("button", { class: quand === maintenant ? "on" : "", clic: () => ouAcheter() }, "Maintenant") : null, calmes.map(c => el("button", { class: +c.t === +quand ? "on" : "", clic: () => ouAcheter(c.t) }, `${majuscule(c.t.toLocaleDateString("fr-FR", { weekday: "long" }))} ${c.t.getHours()} h, plus calme`))),
-      el("div", {}, `Affluence habituelle ${foule >= 70 ? "forte" : foule >= 40 ? "moyenne" : "faible"} : un magasin de plus est conseillé s'il fait gagner au moins ${euro(cfg.arret)}.`), el("div", { class: "petit doux" }, (ouvert ? "" : "Les magasins sont en général fermés maintenant. ") + "Règle générale, pas une mesure du magasin.")),
-    el("h2", { style: "margin:10px 0 6px" }, "En un seul magasin"), (n => n > 1 ? el("p", { class: "petit doux", style: "margin-bottom:6px" }, `Les ${n} premiers sont à moins de 5 % d'écart : vu la précision, prends le plus pratique.`) : null)(P.classement.filter(c => c.absents.length === P.classement[0].absents.length && c.total <= P.classement[0].total * 1.05).length), P.classement.slice(0, 8).map(c => { const m = M.magasins[c.ids[0]]; return el("div", { class: "ligne" }, el("span", { class: "nom" }, m.nom, el("span", { class: "doux petit" }, `  ${nb(c.km / 2, 1)} km` + (c.absents.length ? `, ${c.absents.length} article(s) à trouver ailleurs` : ""))), el("b", {}, euro(c.total))); }),
-    el("p", { class: "petit doux", style: "margin-top:8px" }, `Estimation, pas un devis : ${tickets} article(s) d'après tes tickets, ${inconnus} sans prix connu comptés à 2,50 €, le reste sur des prix de repère. Niveaux des enseignes : Que Choisir, décembre 2026. Essence : ${nb(C.litre, 3)} €/l (${C.source}).${M.estime ? " Distances approchées." : ""} Magasins : © OpenStreetMap.`),
-    el("div", { class: "barre" }, el("button", { clic: () => saisirPrix(liste) }, "Entrer les prix de mon ticket"))].flat().filter(Boolean));
+  ouvrirDessus("Où acheter ?", [choix, corps]); let r;
+  try { await enregistrer(); r = await api("magasins" + (depart ? "?quand=" + depart : "")); }
+  catch (e) { if (!corps.isConnected) return; choix.replaceChildren(el("button", { clic: reglagesMagasins }, "Domicile et réglages")); corps.replaceChildren(el("div", { class: "vide" }, "Recherche impossible : " + (e instanceof TypeError ? "pas de connexion" : e.message) + ". Réessaie dans un moment.")); return; }
+  if (!corps.isConnected) return;
+  choix.replaceChildren(el("span", { class: "doux" }, "Magasins"), ...[1, 2, 3].map(k => el("button", { class: k === r.nb ? "on" : "", "aria-pressed": k === r.nb, clic: () => { G().nb = k === r.conseil ? 0 : k; garder(); ouAcheter(depart); } }, k + (k === r.conseil ? " (conseillé)" : ""))), el("button", { class: "pousse", clic: reglagesMagasins }, "Domicile et réglages"));
+  if (!r.plan) { corps.replaceChildren(el("div", { class: "vide" }, `Aller dans ${r.nb} magasins n'apporte rien ici : tout est au meilleur prix estimé avec moins d'arrêts. Ajoute des prix de tes tickets pour affiner.`)); return; }
+  const tuile = (nom, v) => el("div", {}, el("span", { class: "doux petit" }, nom), el("b", {}, euro(v))), quandNom = t => { const d = new Date(t); return `${majuscule(d.toLocaleDateString("fr-FR", { weekday: "long" }))} ${d.getHours()} h, plus calme`; };
+  corps.replaceChildren(...[el("div", { class: "total3" }, tuile("Total estimé", r.total), tuile("Courses", r.courses), tuile(`Essence, ${nb(r.km, 1)} km aller-retour`, r.essence)),
+    r.nb > 1 ? el("p", { class: "doux", style: "margin-bottom:8px" }, `${euro(Math.abs(r.gain))} ${r.gain > 0 ? "de moins" : "de plus"} qu'avec un seul magasin.`) : null,
+    r.plan.map(m => el("div", { class: "mag" }, el("div", { class: "tete" }, el("b", {}, m.nom), el("span", { class: "doux petit" }, `${m.ville ? m.ville + ", " : ""}${nb(m.km, 1)} km`), el("span", {}, euro(m.prix))), el("div", { class: "petit doux" }, `Niveau de prix ${m.niveau}` + (m.horaires ? `. Horaires : ${m.horaires}` : "")), r.nb > 1 ? el("div", { class: "petit" }, m.articles.join(", ")) : null, el("a", { class: "lien petit", target: "_blank", rel: "noopener", href: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`${m.nom} ${m.lat.toFixed(5)},${m.lon.toFixed(5)}`) }, "Affluence en direct et itinéraire sur Google Maps"))),
+    r.absents.length ? el("p", { style: "color:var(--alerte)" }, "Risque de ne pas trouver : " + r.absents.join(", ")) : null,
+    el("div", { class: "mag" }, el("b", {}, "Quand y aller ?"), el("div", { class: "puces" }, r.ouvert ? el("button", { class: !r.quand ? "on" : "", clic: () => ouAcheter() }, "Maintenant") : null, r.creneaux.map(c => el("button", { class: c === r.quand ? "on" : "", clic: () => ouAcheter(c) }, quandNom(c)))),
+      el("div", {}, `Affluence habituelle ${r.foule >= 70 ? "forte" : r.foule >= 40 ? "moyenne" : "faible"} : un magasin de plus est conseillé s'il fait gagner au moins ${euro(r.seuil)}.`), el("div", { class: "petit doux" }, (r.ouvert ? "" : "Les magasins sont en général fermés maintenant. ") + "Règle générale, pas une mesure du magasin.")),
+    el("h2", { style: "margin:10px 0 6px" }, "En un seul magasin"), r.proches > 1 ? el("p", { class: "petit doux", style: "margin-bottom:6px" }, `Les ${r.proches} premiers sont à moins de 5 % d'écart : vu la précision, prends le plus pratique.`) : null,
+    r.classement.map(([nom, km, total, manque]) => el("div", { class: "ligne" }, el("span", { class: "nom" }, nom, el("span", { class: "doux petit" }, `  ${nb(km, 1)} km` + (manque ? `, ${manque} article(s) à trouver ailleurs` : ""))), el("b", {}, euro(total)))),
+    el("p", { class: "petit doux", style: "margin-top:8px" }, `Estimation, pas un devis : ${r.tickets} article(s) d'après tes tickets, ${r.inconnus} sans prix connu comptés à 2,50 €, le reste sur des prix de repère. Niveaux des enseignes : Que Choisir, décembre 2026. Essence : ${nb(r.litre, 3)} €/l (${r.stations ? `médiane de ${r.stations} stations proches` : "valeur par défaut, prix du jour indisponible"}).${r.estime ? " Distances approchées." : ""} Magasins : © OpenStreetMap.`),
+    el("div", { class: "barre" }, el("button", { clic: () => saisirPrix(listeCourses().filter(x => !E.coches.includes(x.nom))) }, "Entrer les prix de mon ticket"))].flat().filter(Boolean));
 }
 function saisirPrix(liste, enseigne = "E.Leclerc") {
   const s = el("select", { class: "champ", "aria-label": "Magasin" }, Object.keys(ENSEIGNES).map(e => el("option", { value: e, selected: e === enseigne }, e))); s.addEventListener("change", () => saisirPrix(liste, s.value));
@@ -3567,7 +3819,7 @@ function saisirPrix(liste, enseigne = "E.Leclerc") {
 function reglagesMagasins() {
   const nombre = (cle, min, max, pas, u, titre) => { const c = el("input", { class: "champ", type: "number", min, max, step: pas, value: G()[cle], style: "width:90px", "aria-label": titre }); c.addEventListener("change", () => { G()[cle] = Math.max(min, Math.min(max, Number(c.value) || min)); garder(); }); return el("div", { class: "ligne" }, el("span", { class: "nom" }, titre), c, el("span", { class: "doux", style: "width:70px" }, u)); };
   const adresse = el("input", { type: "text", placeholder: "Adresse ou ville du domicile", "aria-label": "Adresse", maxlength: 120 }), trouves = el("div", { class: "puces" }); let m;
-  adresse.addEventListener("input", () => { clearTimeout(m); m = setTimeout(async () => { const q = adresse.value.trim(); if (q.length < 4) return; try { const j = await jsonOu(["https://data.geopf.fr/geocodage/search?limit=5&q=" + encodeURIComponent(q)]); trouves.replaceChildren(...j.features.map(f => el("button", { clic: () => { G().domicile = { nom: f.properties.label, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] }; garder(); reglagesMagasins(); } }, f.properties.label))); } catch { trouves.replaceChildren("Recherche d'adresse indisponible."); } }, 500); });
+  adresse.addEventListener("input", () => { clearTimeout(m); m = setTimeout(async () => { const q = adresse.value.trim(); if (q.length < 4) return; try { const l = await api("adresses?q=" + encodeURIComponent(q)); trouves.replaceChildren(...l.map(f => el("button", { clic: () => { G().domicile = f; garder(); reglagesMagasins(); } }, f.nom))); } catch { trouves.replaceChildren("Recherche d'adresse indisponible."); } }, 500); });
   const carb = el("select", { class: "champ", "aria-label": "Carburant" }, [["e10", "SP95-E10"], ["sp98", "SP98"], ["gazole", "Gazole"], ["e85", "E85"]].map(([v, n]) => el("option", { value: v, selected: v === G().carburant }, n))); carb.addEventListener("change", () => { G().carburant = carb.value; garder(); });
   ouvrirDessus("Domicile et réglages", [el("div", { class: "zone" }, el("p", {}, "Domicile : ", el("b", {}, domicile().nom), G().domicile ? "" : " (lieu de la météo)"), el("div", { class: "barre", style: "margin:8px 0" }, adresse), trouves, nombre("rayon", 2, 40, 1, "km", "Chercher jusqu'à"), nombre("conso", 0, 25, .1, "l / 100", "Consommation de la voiture"), el("div", { class: "ligne" }, el("span", { class: "nom" }, "Carburant"), carb), nombre("arret", 0, 30, .5, "€", "Un magasin de plus doit rapporter au moins"),
     el("h2", { style: "margin:10px 0 6px" }, "Niveau de prix des enseignes (Leclerc = 100)"), Object.entries(ENSEIGNES).map(([e, [i, f]]) => { const c = el("input", { class: "champ", type: "number", min: 50, max: 250, value: G().indices[e] ?? i, style: "width:80px", "aria-label": "Niveau de prix " + e }); c.addEventListener("change", () => { const v = Number(c.value); if (v >= 50 && v !== i) G().indices[e] = v; else delete G().indices[e]; garder(); }); return el("div", { class: "ligne" }, el("span", { class: "nom" }, e, el("span", { class: "doux petit" }, "  " + f)), c); }),
@@ -3598,6 +3850,13 @@ function exporter(liste) {
 }
 
 // ---------- lieu ----------
+// Tablette fixe : plein écran au premier toucher (le navigateur l'exige) et écran qui ne s'éteint pas
+const TABLETTE = matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) >= 600;
+let pleinVoulu = (localStorage.getItem("plein") ?? (TABLETTE ? "1" : "0")) === "1", verrou = null;
+async function eveil() { if (pleinVoulu && navigator.wakeLock && !document.hidden && !verrou) try { verrou = await navigator.wakeLock.request("screen"); verrou.addEventListener("release", () => { verrou = null; }); } catch { /* refusé, par exemple batterie faible */ } }
+async function pleinEcran() { if (pleinVoulu && document.fullscreenEnabled && !document.fullscreenElement) try { await document.documentElement.requestFullscreen({ navigationUI: "hide" }); } catch { /* demandé sans toucher */ } eveil(); }
+function basculerPlein() { pleinVoulu = !pleinVoulu; localStorage.setItem("plein", pleinVoulu ? "1" : "0"); if (pleinVoulu) pleinEcran(); else { if (document.fullscreenElement) document.exitFullscreen(); if (verrou) verrou.release(); } dessiner(); activite(); }
+addEventListener("click", e => { if (!(e.target.closest && e.target.closest("[data-plein],a,input,select"))) pleinEcran(); }); document.addEventListener("visibilitychange", eveil);
 function vueLieu() {
   const champ = el("input", { type: "text", placeholder: "Chercher une ville…", "aria-label": "Chercher une ville", maxlength: 60 }), resultats = el("div", { class: "choix", style: "grid-template-columns:1fr 1fr" });
   const changer = i => { E.lieu = i; METEO = null; VOL = null; jourChoisi = 0; garder(); dessiner(); chargerMeteo(); };
@@ -3612,7 +3871,7 @@ function vueLieu() {
       resultats.replaceChildren(...(r.length ? r.map(v => el("button", { clic: () => prendre(v) }, el("b", {}, v.nom), el("br"), el("span", { class: "petit doux" }, v.detail))) : [el("p", { class: "doux" }, "Aucune ville trouvée.")]));
     } catch (e) { resultats.replaceChildren(el("p", {}, "Recherche impossible pour le moment.")); } };
   champ.addEventListener("input", () => { clearTimeout(t); t = setTimeout(chercher, 350); });
-  return [el("h1", {}, "Lieu de la météo"), el("div", { class: "puces", style: "margin:0" }, E.lieux.map((l, i) => el("span", { style: "display:flex;gap:2px" }, el("button", { class: i === E.lieu ? "on" : "", "aria-pressed": i === E.lieu, clic: () => changer(i) }, l.nom), E.lieux.length > 1 ? el("button", { "aria-label": "Retirer " + l.nom, style: "padding:0 12px", clic: () => { const actuel = lieu(); E.lieux.splice(i, 1); changer(Math.max(0, E.lieux.indexOf(actuel))); } }, "✕") : null))),
+  return [el("div", { class: "barre" }, el("h1", { style: "flex:1" }, "Lieu de la météo"), el("button", { class: pleinVoulu ? "on" : "", "data-plein": "1", "aria-pressed": pleinVoulu, clic: basculerPlein }, "Plein écran, toujours allumé")), el("div", { class: "puces", style: "margin:0" }, E.lieux.map((l, i) => el("span", { style: "display:flex;gap:2px" }, el("button", { class: i === E.lieu ? "on" : "", "aria-pressed": i === E.lieu, clic: () => changer(i) }, l.nom), E.lieux.length > 1 ? el("button", { "aria-label": "Retirer " + l.nom, style: "padding:0 12px", clic: () => { const actuel = lieu(); E.lieux.splice(i, 1); changer(Math.max(0, E.lieux.indexOf(actuel))); } }, "✕") : null))),
     el("div", { class: "barre" }, champ), el("div", { class: "zone" }, resultats)];
 }
 
@@ -3646,7 +3905,7 @@ function montrerVeille(k) {
 }
 $("veille").addEventListener("click", () => { $("veille").hidden = true; clearInterval(defile); dessiner(); activite(); });
 setInterval(() => { const h = $("horloge"); if (h && !$("veille").hidden) h.textContent = hm(Date.now()); }, 1000);
-let repos; function activite() { clearTimeout(repos); repos = setTimeout(() => { if ($("veille").hidden && !AUTONOME) montrerVeille(0); }, 120000); }
+let repos; function activite() { clearTimeout(repos); repos = setTimeout(() => { if ($("veille").hidden && $("dessus").hidden && (!AUTONOME || pleinVoulu)) montrerVeille(0); }, 120000); }
 for (const t of ["pointerdown", "keydown", "wheel"]) addEventListener(t, activite, { passive: true });
 
 // ---------- démarrage ----------
@@ -3659,7 +3918,8 @@ addEventListener("resize", ajuster); ajuster();
   dessiner(); activite(); chargerMeteo();
   // Rien n'est demandé tant que la page n'est pas visible : au retour, on rafraîchit si c'est trop vieux
   const siUtile = () => { if (!document.hidden && (!METEO || Date.now() - METEO.calcule > 15 * 60000)) chargerMeteo(); };
-  setInterval(siUtile, 60000); document.addEventListener("visibilitychange", siUtile);
+  if (!AUTONOME) setInterval(synchroniser, 10000);
+  eveil(); setInterval(siUtile, 60000); document.addEventListener("visibilitychange", siUtile);
 })();
 </script>
 <script>if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");</script>
