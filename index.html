@@ -95,6 +95,8 @@ svg text{fill:var(--doux);font-size:12px}
 .choix{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .choix button{min-height:56px;padding:6px 8px;background:var(--s1);font-size:15px}.choix button.on{background:var(--soleil)}
 .puces{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+details{margin:6px 0}summary{min-height:36px;display:flex;align-items:center;cursor:pointer;color:var(--eau)}summary::before{content:"▸";margin-right:8px}details[open] summary::before{content:"▾"}.art{display:flex;gap:10px;align-items:flex-start;padding:5px 0;border-top:1px solid var(--trait)}.art .nom{flex:1;min-width:0;overflow-wrap:anywhere}
+.voeu{margin-left:6px;padding:1px 7px;border-radius:7px;background:var(--s2);font-size:12px;color:var(--soleil);white-space:nowrap}
 .mini{display:block;margin-top:2px;height:30px;max-width:100%;border:0;border-radius:8px;background:var(--s1);color:inherit;opacity:.75;font-size:13px;font-weight:400;text-align:left;text-align-last:left;padding:0 6px}
 input[type=text],input[type=password]{height:44px;border-radius:10px;border:1px solid var(--trait);background:var(--s1);padding:0 12px;flex:1;min-width:0;user-select:text}
 #dessus{position:absolute;inset:0;background:var(--fond);padding:12px 14px;display:flex;flex-direction:column;gap:10px;z-index:5}
@@ -213,7 +215,7 @@ function calculerListe(etat, recettes) {
     t.q += ing.quantite * r.personnes; total.set(k, t);
   }
   const liste = [...total.values()].map(t => ({ nom: t.nom, rayon: appris.get(t.nom) || t.rayon, q: t.q, unite: t.unite, quantite: quantite(t.q, t.unite) }));
-  for (const a of etat.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: appris.get(a.nom) || (a.rayon && a.rayon !== "Autres" ? a.rayon : rayonDe(a.nom, etat.produits, recettes)), q: a.n || 1, unite: "piece", marque: !!a.marque, quantite: a.n > 1 ? "× " + a.n : "" });
+  for (const a of etat.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: appris.get(a.nom) || (a.rayon && a.rayon !== "Autres" ? a.rayon : rayonDe(a.nom, etat.produits, recettes)), q: a.n || 1, unite: "piece", achat: true, marque: !!a.marque, quantite: a.n > 1 ? "× " + a.n : "" });
   return liste;
 }
 // ---------- ingrédients proposés pendant la saisie d'une recette ----------
@@ -251,6 +253,54 @@ function suggererIngredients(base, texte, exclus = [], max = 6) {
   };
   return [...base].map(([k, x]) => [note(k), x, k]).filter(([n, x, k]) => n < 9 && !non.has(k) && (mots.length || utile(x))).sort((a, b) => a[0] - b[0] || utile(b[1]) - utile(a[1]) || a[1].nom.localeCompare(b[1].nom, "fr")).slice(0, max).map(x => x[1]);
 }
+// ---------- paquets entiers : on n'achète pas 80 g de semoule ----------
+// nom:prix du paquet:contenance:unité. Contenance 0 : vendu au poids ou à l'unité, on prend juste ce qu'il faut (prix au kg ou à la pièce).
+// Prix chez Leclerc en ordres de grandeur, écrits à la main : à corriger avec tes tickets.
+const PAQUETS = {
+  "Fruits et légumes": "Ail:1:3:piece,Asperges:8:0:g,Aubergines:3:0:g,Avocat:1.1:0:piece,Bananes:.35:0:piece,Basilic:1.5:1:piece,Betteraves:1.6:500:g,Blettes:3.5:0:g,Brocoli:2.8:0:g,Butternut:2.5:0:g,Carottes:1.4:0:g,Céleri:2:0:g,Champignons:1.6:250:g,Chou blanc:1.8:0:g,Chou-fleur:2.5:0:g,Choux de Bruxelles:2:500:g,Ciboulette:1.2:1:piece,Citron:.5:0:piece,Citron vert:.5:0:piece,Clémentines:.25:0:piece,Concombre:1.2:1:piece,Coriandre:1.2:1:piece,Courge:2.5:0:g,Courgettes:2.6:0:g,Échalotes:1.8:8:piece,Endives:.5:0:piece,Épinards:3:300:g,Fenouil:1.5:0:piece,Fraises:3.5:250:g,Framboises:2.5:125:g,Gingembre:6:0:g,Haricots verts:5:0:g,Kiwi:.4:0:piece,Mâche:1.6:125:g,Mangue:1.8:0:piece,Menthe:1.2:1:piece,Navets:2.5:0:g,Oignon:.3:0:piece,Oignon rouge:.4:0:piece,Oranges:.5:0:piece,Panais:3:0:g,Patate douce:2.8:0:g,Persil:1.2:1:piece,Petits pois:5:0:g,Poireau:.6:0:piece,Poires:.5:0:piece,Poivrons:1:0:piece,Pommes:.4:0:piece,Pommes de terre:1.5:0:g,Potimarron:2.5:0:g,Radis:1.3:1:piece,Raisin:3.5:0:g,Romarin:1.2:1:piece,Roquette:1.6:125:g,Salade verte:1.2:1:piece,Thym:1.2:1:piece,Tomates:3.5:0:g,Tomates cerises:2:250:g",
+  "Boucherie et poisson": "Agneau:18:0:g,Bacon:1.8:100:g,Bavette:20:0:g,Blanc de poulet:5:400:g,Bœuf à mijoter:14:0:g,Bœuf haché:5:350:g,Boudin noir:3:2:piece,Cabillaud:18:0:g,Canard:16:0:g,Chair à saucisse:4:400:g,Chipolatas:4:6:piece,Chorizo:2.5:200:g,Côte de porc:1.6:0:piece,Crevettes:4:200:g,Cuisse de poulet:1.6:0:piece,Diots:6:4:piece,Escalope de dinde:4.5:350:g,Filet mignon:12:0:g,Merguez:4.5:6:piece,Moules:4:1000:g,Pavé de saumon:7.5:2:piece,Poulet entier:8:1:piece,Rôti de porc:9:0:g,Saucisse de Morteau:5:1:piece,Saucisse de Toulouse:5:4:piece,Steak:4:0:piece,Steak haché:4.5:4:piece,Thon frais:24:0:g,Truite:3:0:piece,Veau:22:0:g",
+  "Frais": "Beurre:2.5:250:g,Chèvre:2:180:g,Comté:3.6:200:g,Crème fraîche:1.2:200:g,Crème liquide:1.2:200:ml,Emmental râpé:1.8:200:g,Feta:2.2:200:g,Fromage à raclette:5:400:g,Fromage à tartiner:1.6:150:g,Fromage blanc:1.8:500:g,Fromage frais:1.6:150:g,Fromage:3.5:200:g,Gnocchis:1.5:400:g,Jambon blanc:2.8:4:piece,Jambon cru:2.8:6:piece,Lait:1.1:1000:ml,Lardons:1.8:200:g,Mascarpone:2:250:g,Mozzarella:1.1:1:piece,Œufs:1.7:6:piece,Parmesan:3:150:g,Pâte à pizza:1.5:1:piece,Pâte brisée:1.3:1:piece,Pâte feuilletée:1.4:1:piece,Ravioles:3:240:g,Reblochon:6:450:g,Ricotta:1.7:250:g,Roquefort:2.5:150:g,Saumon fumé:5:140:g,Skyr:2:450:g,Tofu:2.2:200:g,Tomme:3.5:250:g,Yaourts:1.6:4:piece",
+  "Épicerie": "Amandes:3:200:g,Anchois:2.5:100:g,Biscuits:2:200:g,Bouillon cube:1.5:10:piece,Boulgour:1.7:500:g,Câpres:1.5:60:g,Chapelure:1.3:400:g,Chocolat:2.2:200:g,Chocolat noir:2.2:200:g,Concentré de tomate:1:140:g,Coquillettes:.9:500:g,Cornichons:2:200:g,Couscous:1.1:500:g,Croûtons:.9:100:g,Cumin:1.5:40:g,Curry:1.5:40:g,Farine:1.1:1000:g,Flocons d'avoine:1.4:500:g,Galettes de sarrasin:2:4:piece,Haricots blancs:1.1:250:g,Haricots rouges:1.1:250:g,Herbes de Provence:1.2:20:g,Huile d'olive:6.5:750:ml,Huile de tournesol:2.2:1000:ml,Lait de coco:2:400:ml,Lasagnes:1.3:500:g,Lentilles:1.8:500:g,Lentilles corail:2:500:g,Levure chimique:.8:55:g,Levure de boulanger:1.2:40:g,Maïs:1:285:g,Maïzena:1.8:400:g,Mayonnaise:1.8:235:g,Miel:4.5:500:g,Moutarde:1.3:370:g,Noisettes:3.5:200:g,Noix:3:125:g,Nouilles:1:250:g,Olives:1.6:200:g,Paprika:1.5:40:g,Pain:1:250:g,Pain burger:1.5:4:piece,Pain de mie:1.6:20:piece,Pâte de curry:2:110:g,Pâtes:.9:500:g,Pesto:2.2:190:g,Pignons de pin:4:80:g,Pois cassés:1.8:500:g,Pois chiches:1:265:g,Poivre:2:50:g,Polenta:1.7:500:g,Quinoa:3:400:g,Riz:2.2:1000:g,Riz arborio:2:500:g,Riz basmati:2.5:1000:g,Sardines en boîte:1.3:1:piece,Sauce soja:1.9:150:ml,Sauce tomate:1.3:400:g,Sel:.8:1000:g,Semoule:1.1:500:g,Spaghetti:.9:500:g,Sucre:1.6:1000:g,Sucre vanillé:1:75:g,Tagliatelles:1.5:500:g,Thon en boîte:1.8:112:g,Tomates pelées:.9:400:g,Tortillas:1.8:8:piece,Vermicelles de riz:1.5:250:g,Vinaigre balsamique:2.3:500:ml,Chips:1.7:150:g,Compote:1.9:4:piece,Ketchup:2:500:g",
+  "Surgelés": "Épinards surgelés:2:1000:g,Frites:2.2:1000:g,Fruits rouges surgelés:3.5:450:g,Glace:3:500:g,Haricots verts surgelés:2:1000:g,Légumes pour wok:2.8:750:g,Petits pois surgelés:2:1000:g,Pizza surgelée:3:1:piece,Poêlée de légumes:3:750:g,Poisson pané:3:10:piece",
+  "Petit-déjeuner": "Café:3.5:250:g,Céréales:3:375:g,Confiture:2.2:370:g,Pâte à tartiner:3.5:400:g,Thé:2.5:25:piece,Brioche:2.2:400:g",
+  "Boissons": "Bière:5:6:piece,Eau:2.5:9000:ml,Jus d'orange:2.2:1000:ml,Sirop:2.5:750:ml,Soda:1.9:1500:ml,Vin blanc:4:750:ml,Vin rouge:4:750:ml",
+  "Maison": "Dentifrice:2.2:1:piece,Éponges:1.5:3:piece,Essuie-tout:3:4:piece,Gel douche:2.5:1:piece,Lessive:8:1:piece,Liquide vaisselle:2:1:piece,Papier toilette:4:12:piece,Sacs poubelle:2.5:20:piece,Savon:2:1:piece,Shampoing:3:1:piece"
+};
+// Produit inconnu : prix moyen d'un article du rayon (ordre de grandeur) et contenance courante
+const PAQUET_RAYON = { "Fruits et légumes": [2.5, 500], "Boucherie et poisson": [5.5, 400], "Frais": [2.3, 200], "Épicerie": [2, 400], "Surgelés": [3.2, 600], "Petit-déjeuner": [2.8, 400], "Boissons": [2.8, 1000], "Maison": [3.5, 1], "Autres": [2.5, 400] };
+let tablePaquets;
+function dicoPaquets() {
+  if (tablePaquets) return tablePaquets; tablePaquets = { noms: new Map(), mots: new Map() };
+  for (const [rayon, l] of Object.entries(PAQUETS)) for (const x of l.split(",")) { const [nom, p, c, unite] = x.split(":"), o = { nom, prix: Number(p), contenance: Number(c), unite, rayon, source: "repère" }; tablePaquets.noms.set(sansAccent(nom), o); const k = motsProduit(nom).join(" "); if (!tablePaquets.mots.has(k)) tablePaquets.mots.set(k, o); }
+  return tablePaquets;
+}
+// Paquet habituel d'un produit. « Yaourts aux fraises » prend celui des yaourts, mais seulement s'il est du même rayon
+function paquetDe(x, cfg = {}) {
+  const t = dicoPaquets(), m = motsProduit(x.nom), rayon = x.rayon || "Autres"; let o = t.noms.get(sansAccent(x.nom));
+  for (let i = 0; i < m.length && !o; i++) for (let n = Math.min(3, m.length - i); n && !o; n--) { const c = t.mots.get(m.slice(i, i + n).join(" ")); if (c && c.rayon === rayon) o = c; }
+  if (o && rayon === "Surgelés" && o.rayon !== rayon) o = t.noms.get(sansAccent(x.nom + " surgelés")) || o;
+  if (o && !x.achat && x.unite === "piece" && o.unite !== "piece" && o.contenance) o = { ...o, unite: "piece", contenance: 1 };      // « un quart de reblochon » : la pièce est le paquet
+  if (o && x.achat && !o.contenance) o = o.unite === "piece" ? (/[sx]$/.test(o.nom) ? { ...o, prix: o.prix * 6, contenance: 6 } : { ...o, contenance: 1 }) : { ...o, prix: o.rayon === "Boucherie et poisson" ? o.prix / 2 : o.prix, contenance: o.rayon === "Boucherie et poisson" ? 500 : 1000 };   // « Pommes » demandé à la main : un filet, pas une seule
+  if (!o || (!x.achat && o.unite !== x.unite)) { const [prix, c] = PAQUET_RAYON[rayon] || PAQUET_RAYON.Autres; o = { nom: x.nom, prix, contenance: x.achat || x.unite === "piece" ? 1 : c, unite: x.unite, rayon, source: "inconnu" }; }
+  const taille = (cfg.paquets || {})[x.nom]; return taille > 0 && taille !== o.contenance ? { ...o, prix: o.contenance ? o.prix * taille / o.contenance : o.prix * (o.unite === "piece" ? taille : taille / 1000), contenance: taille } : o;
+}
+// Combien acheter pour une ligne de la liste. x.achat : tu as demandé n articles toi-même, sinon c'est un besoin de recette
+function achatDe(x, cfg) {
+  const p = paquetDe(x, cfg), base = p.unite === "piece" ? 1 : 1000;
+  if (x.achat) return { ...p, n: x.q || 1, besoin: null, quantite: (x.q || 1) * p.contenance / base, cout: p.prix * (x.q || 1) };
+  if (!p.contenance) { const q = p.unite === "piece" ? Math.ceil(x.q - 1e-9) : x.q; return { ...p, n: 0, besoin: x.q, quantite: q / base, cout: p.prix * q / base }; }
+  const n = Math.max(1, Math.ceil(x.q / p.contenance - .05));        // 5 % de tolérance : 510 g de pâtes se font avec un paquet de 500 g
+  return { ...p, n, besoin: x.q, quantite: n * p.contenance / base, cout: p.prix * n };
+}
+// ---------- bio et français ----------
+// Bio : + 60 %, écart mesuré par Que Choisir sur les fruits et légumes en 2025, étendu aux autres rayons faute de chiffre.
+// Français : aucun surcoût fiable publié, le pourcentage est un réglage. Certains produits ne poussent pas en métropole.
+const SURCOUT_BIO = 1.6, PAS_FRANCAIS = /\b(bananes?|avocats?|mangues?|ananas|papayes?|litchis?|gingembre|citrons? verts?|cafe|the|chocolat|cacao|lait de coco|noix de coco|riz basmati|cumin|curry|paprika|poivre|cannelle|vanille|pate de curry|sauce soja|vermicelles?|dattes?|cacahuetes?|noix de cajou)\b/;
+function voeux(x, cfg) {
+  const r = x.rayon || "Autres", l = []; if (r !== "Maison" && (cfg.bio || []).includes(r)) l.push("bio");
+  if (r !== "Maison" && (cfg.fr || []).includes(r) && !PAS_FRANCAIS.test(sansAccent(x.nom))) l.push("France"); return l;
+}
+const surcout = (x, cfg) => { const v = voeux(x, cfg); return (v.includes("bio") ? SURCOUT_BIO : 1) * (v.includes("France") ? 1 + (cfg.majoFr ?? 10) / 100 : 1); };
 // ---------- où acheter : calculs purs, sans affichage (testés par test_courses.js) ----------
 // Niveaux de prix par enseigne, base 100 = E.Leclerc.
 // "publié" : Que Choisir, palmarès de décembre 2026 (drives) ; Lidl et Aldi : enquête de février 2025, autre panier.
@@ -266,38 +316,34 @@ const ENSEIGNES = {
 const SANS_MARQUES = ["Lidl", "Aldi"];                       // peu de grandes marques en rayon
 const enseigneDe = (nom, marque) => { for (const t of [marque, nom]) for (const [k, v] of Object.entries(ENSEIGNES)) if (t && v[2].test(t)) return k; return null; };
 
-// Prix indicatifs chez Leclerc (€ par kg, par litre ou par pièce) : ordres de grandeur écrits à la main, à corriger avec tes tickets
-const PRIX_REPERE = { "Pâtes": 1.6, "Bœuf haché": 14, "Sauce tomate": 3, "Oignon": .3, "Emmental râpé": 9, "Lardons": 9, "Œufs": .28, "Parmesan": 20, "Pâte brisée": 1.3, "Crème fraîche": 5, "Salade verte": 1.2, "Cuisse de poulet": 1.6, "Riz": 2.4, "Haricots verts": 3, "Blanc de poulet": 13, "Lait de coco": 5, "Pâte de curry": 18, "Haricots rouges": 3, "Tomates pelées": 2.2, "Pavé de saumon": 3.6, "Brocoli": 2.8, "Pommes de terre": 1.5, "Citron": .5, "Poisson pané": .5, "Lait": 1.1, "Beurre": 10, "Champignons": 5, "Carottes": 1.4, "Poireau": .6, "Pain": 4, "Fromage à tartiner": 9, "Lentilles": 3.5, "Saucisse de Toulouse": 1.6, "Reblochon": 6, "Courgettes": 2.6, "Jambon blanc": .7, "Pâte à pizza": 1.5, "Mozzarella": 1.1, "Pain de mie": .1, "Croûtons": 9, "Semoule": 2.2, "Pois chiches": 3, "Nouilles": 4, "Poêlée de légumes": 4.5, "Sauce soja": 9, "Riz arborio": 4, "Galettes de sarrasin": .5,
-  "Café": 4.5, "Thé": 2.5, "Céréales": 3, "Confiture": 2.2, "Jus d'orange": 2.2, "Yaourts": 2, "Fromage": 3.5, "Pommes": 3, "Bananes": 2, "Clémentines": 3.5, "Tomates": 3.5, "Ail": 1, "Huile d'olive": 9, "Sel": .8, "Sucre": 1.6, "Farine": 1.1, "Chocolat": 2.2, "Biscuits": 2, "Eau": 2.5, "Papier toilette": 4, "Essuie-tout": 3, "Liquide vaisselle": 2, "Lessive": 8, "Sacs poubelle": 2.5, "Savon": 2, "Dentifrice": 2.2 };
-const PRIX_DEFAUT = 2.5;
-
-// Prix d'une ligne de la liste dans une enseigne. Ton prix relevé passe avant tout, puis il est transposé aux autres enseignes.
+// Prix d'une ligne dans une enseigne, en paquets entiers. Ton prix relevé (au kg, au litre ou à la pièce) passe avant tout, puis il est transposé aux autres enseignes.
 function prixLigne(x, enseigne, cfg) {
-  const releves = (cfg.prix || {})[x.nom] || {}, indice = e => (cfg.indices || {})[e] ?? (ENSEIGNES[e] || [110])[0], q = x.unite === "g" || x.unite === "ml" ? x.q / 1000 : x.q || 1;
-  if (releves[enseigne] != null) return { prix: releves[enseigne] * q, source: "ticket" };
-  if (x.marque && SANS_MARQUES.includes(enseigne)) return { prix: Infinity, source: "absent" };
+  const releves = (cfg.prix || {})[x.nom] || {}, indice = e => (cfg.indices || {})[e] ?? (ENSEIGNES[e] || [110])[0], a = achatDe(x, cfg), ligne = (prix, source) => ({ prix, source, n: a.n, contenance: a.contenance, unitePaquet: a.unite, besoin: a.besoin, part: a.besoin === null || !a.n ? 1 : Math.min(1, a.besoin / (a.n * a.contenance)) });
+  if (releves[enseigne] != null) return ligne(releves[enseigne] * a.quantite, "ticket");
+  if (x.marque && SANS_MARQUES.includes(enseigne)) return ligne(Infinity, "absent");
   const connus = Object.entries(releves).filter(([e]) => ENSEIGNES[e]);
-  if (connus.length) return { prix: connus.reduce((s, [e, p]) => s + p / indice(e), 0) / connus.length * indice(enseigne) * q, source: "ticket transposé" };
-  const repere = PRIX_REPERE[x.nom];
-  return { prix: (repere ?? PRIX_DEFAUT) * q * indice(enseigne) / 100, source: repere == null ? "inconnu" : "repère" };
+  if (connus.length) return ligne(connus.reduce((s, [e, p]) => s + p / indice(e), 0) / connus.length * indice(enseigne) * a.quantite, "ticket transposé");
+  return ligne(a.cout * surcout(x, cfg) * indice(enseigne) / 100, a.source);
 }
+// Ton avis sur une enseigne (-1, 0 ou 1) pèse sur le choix, jamais sur le prix affiché : à 10 %, une enseigne évitée doit être 10 % moins chère pour gagner
+const poidsAvis = (enseigne, cfg) => 1 - ((cfg.avis || {})[enseigne] || 0) * (cfg.qualite || 0) / 100;
 // km[i][j] : distances, 0 = domicile, i = magasin i-1. Renvoie le meilleur choix pour 1, 2 et 3 magasins, et celui conseillé.
 function planMagasins(liste, magasins, km, cfg) {
-  const euroKm = cfg.conso / 100 * cfg.litre, n = magasins.length, lignes = magasins.map(m => liste.map(x => prixLigne(x, m.enseigne, cfg)));
+  const euroKm = cfg.conso / 100 * cfg.litre, n = magasins.length, lignes = magasins.map(m => liste.map(x => prixLigne(x, m.enseigne, cfg))), poids = magasins.map(m => poidsAvis(m.enseigne, cfg));
   const tour = ids => { const s = ids.map(i => i + 1); let best = Infinity; const p = (reste, pos, d) => { if (d >= best) return; if (!reste.length) { best = Math.min(best, d + km[pos][0]); return; } reste.forEach((v, k) => p(reste.filter((_, z) => z !== k), v, d + km[pos][v])); }; p(s, 0, 0); return best; };
   const evaluer = ids => {
-    let courses = 0; const parts = ids.map(() => []), absents = [];
-    liste.forEach((x, l) => { let b = -1; ids.forEach((m, k) => { if (b < 0 || lignes[m][l].prix < lignes[ids[b]][l].prix) b = k; }); if (!isFinite(lignes[ids[b]][l].prix)) { absents.push(x.nom); return; } courses += lignes[ids[b]][l].prix; parts[b].push({ ...x, ...lignes[ids[b]][l] }); });
-    const d = tour(ids); return { ids, courses, km: d, essence: d * euroKm, total: courses + d * euroKm, parts, absents };
+    let courses = 0, juge = 0; const parts = ids.map(() => []), absents = [];
+    liste.forEach((x, l) => { let b = -1; ids.forEach((m, k) => { if (b < 0 || lignes[m][l].prix * poids[m] < lignes[ids[b]][l].prix * poids[ids[b]]) b = k; }); if (!isFinite(lignes[ids[b]][l].prix)) { absents.push(x.nom); return; } courses += lignes[ids[b]][l].prix; juge += lignes[ids[b]][l].prix * poids[ids[b]]; parts[b].push({ ...x, ...lignes[ids[b]][l] }); });
+    const d = tour(ids); return { ids, courses, km: d, essence: d * euroKm, total: courses + d * euroKm, note: juge + d * euroKm, parts, absents };
   };
   const meilleurs = [null, null, null], tous = [];
-  const mieux = (a, b) => !b || a.absents.length < b.absents.length || (a.absents.length === b.absents.length && a.total < b.total);
+  const mieux = (a, b) => !b || a.absents.length < b.absents.length || (a.absents.length === b.absents.length && a.note < b.note);
   for (let i = 0; i < n; i++) { const a = evaluer([i]); tous.push(a); if (mieux(a, meilleurs[0])) meilleurs[0] = a;
     for (let j = i + 1; j < n; j++) { const b = evaluer([i, j]); if (b.parts.every(p => p.length) && mieux(b, meilleurs[1])) meilleurs[1] = b;
       for (let k = j + 1; k < n; k++) { const c = evaluer([i, j, k]); if (c.parts.every(p => p.length) && mieux(c, meilleurs[2])) meilleurs[2] = c; } } }
   // Un arrêt de plus doit valoir le coup : trouver un article manquant, ou économiser au moins cfg.arret euros
-  let conseil = 1; for (const k of [2, 3]) { const a = meilleurs[conseil - 1], b = meilleurs[k - 1]; if (a && b && (b.absents.length < a.absents.length || (b.absents.length === a.absents.length && a.total - b.total >= cfg.arret * (k - conseil)))) conseil = k; }
-  tous.sort((a, b) => a.absents.length - b.absents.length || a.total - b.total);
+  let conseil = 1; for (const k of [2, 3]) { const a = meilleurs[conseil - 1], b = meilleurs[k - 1]; if (a && b && (b.absents.length < a.absents.length || (b.absents.length === a.absents.length && a.note - b.note >= cfg.arret * (k - conseil)))) conseil = k; }
+  tous.sort((a, b) => a.absents.length - b.absents.length || a.note - b.note);
   return { meilleurs, conseil, classement: tous };
 }
 // Magasins habituellement ouverts ? (règle générale : dimanche matin seulement, fermés les 25 décembre et 1er janvier)
@@ -382,7 +428,9 @@ function interpreterClasseur(feuilles, rayons, deviner = () => "Autres") {   // 
 // ---------- partage de la liste entre appareils : comparer, fusionner (calculs purs) ----------
 // L'état partagé est mis à plat en petites cases [champ, clé, valeur]. Un changement = [champ, clé, valeur], une suppression = [champ, clé].
 // Le lieu de la météo n'est pas partagé : chaque appareil garde le sien.
-const PARTAGE_MAG = ["domicile", "rayon", "conso", "carburant", "arret", "nb"], PARTAGE_CHAMPS = ["personnes", "seuil", "repas", "perso", "coches", "ajouts", "produits", "plats", "magasins", "prix", "indices"];
+const PARTAGE_MAG = ["domicile", "rayon", "conso", "carburant", "arret", "nb"], PARTAGE_CHAMPS = ["personnes", "seuil", "repas", "perso", "coches", "ajouts", "produits", "plats", "magasins", "prix", "indices", "paquets"];
+// Préférences : envoyées seulement si elles diffèrent du départ, pour qu'un nouvel appareil n'efface pas celles des autres
+const PREFERENCES = { bio: [], fr: [], majoFr: 10, qualite: 10, avis: { Lidl: -1, Aldi: -1 } };
 function aplatir(e) {
   const m = new Map(), mettre = (c, k, v) => { if (v !== undefined) m.set(c + "\n" + k, v); }, g = e.magasins || {}, vus = {};
   for (const c of ["personnes", "seuil"]) mettre(c, "", e[c]);
@@ -391,11 +439,12 @@ function aplatir(e) {
   for (const c of ["ajouts", "produits"]) for (const a of e[c] || []) mettre(c, a.nom, a);
   for (const p of e.plats || []) { vus[p.id] = (vus[p.id] || 0) + 1; mettre("plats", p.id + "#" + vus[p.id], p.personnes); }
   for (const k of PARTAGE_MAG) mettre("magasins", k, g[k]);
-  for (const c of ["prix", "indices"]) for (const [k, v] of Object.entries(g[c] || {})) mettre(c, k, v);
+  for (const [k, d] of Object.entries(PREFERENCES)) if (g[k] !== undefined && canonique(g[k]) !== canonique(d)) mettre("magasins", k, g[k]);
+  for (const c of ["prix", "indices", "paquets"]) for (const [k, v] of Object.entries(g[c] || {})) mettre(c, k, v);
   return m;
 }
 function reconstruire(m) {
-  const e = { repas: {}, coches: [], ajouts: [], plats: [], perso: {}, produits: [], magasins: { prix: {}, indices: {} } }, objet = v => v && typeof v === "object" && !Array.isArray(v);
+  const e = { repas: {}, coches: [], ajouts: [], plats: [], perso: {}, produits: [], magasins: { prix: {}, indices: {}, paquets: {}, ...JSON.parse(JSON.stringify(PREFERENCES)) } }, objet = v => v && typeof v === "object" && !Array.isArray(v);
   for (const [cle, v] of m) {
     const i = cle.indexOf("\n"), c = cle.slice(0, i), k = cle.slice(i + 1); if (k === "__proto__") continue;
     if (c === "personnes" || c === "seuil") e[c] = v;
@@ -404,9 +453,9 @@ function reconstruire(m) {
     else if (c === "coches") e.coches.push(k);
     else if (c === "ajouts" || c === "produits") { if (objet(v)) e[c].push({ ...v, nom: k }); }
     else if (c === "plats") e.plats.push({ id: k.slice(0, k.lastIndexOf("#")), personnes: v });
-    else if (c === "magasins") { if (PARTAGE_MAG.includes(k)) e.magasins[k] = v; }
+    else if (c === "magasins") { if (PARTAGE_MAG.includes(k) || k in PREFERENCES) e.magasins[k] = v; }
     else if (c === "prix") { if (objet(v)) e.magasins.prix[k] = v; }
-    else if (c === "indices") e.magasins.indices[k] = v;
+    else if (c === "indices" || c === "paquets") e.magasins[c][k] = v;
   }
   return e;
 }
@@ -3038,7 +3087,7 @@ return msg;
 // Lit (GET) ou enregistre (POST) les repas, les courses et les réglages de l'écran, dans etat.json
 // Lit etat.json et recettes.json, avec les valeurs par défaut
 const DOSSIER = env.get("DOSSIER"), FICHIER = DOSSIER + "/etat.json";
-const MAG = { domicile: null, rayon: 10, conso: 6.5, carburant: "e10", arret: 3, nb: 0, prix: {}, indices: {} };
+const MAG = { domicile: null, rayon: 10, conso: 6.5, carburant: "e10", arret: 3, nb: 0, prix: {}, indices: {}, paquets: {}, bio: [], fr: [], majoFr: 10, qualite: 10, avis: { Lidl: -1, Aldi: -1 } };
 const vide = { v: 0, personnes: 2, repas: {}, coches: [], ajouts: [], plats: [], perso: {}, produits: [], magasins: MAG, seuil: 90, lieu: 0,
     lieux: [{ nom: "Paris", lat: 48.853, lon: 2.349, tz: "Europe/Paris", dep: "Paris" }] };
 const lire = (f, defaut) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return defaut; } };
@@ -3046,7 +3095,9 @@ const lireEtat = () => { const lu = Object.assign({}, vide, lire(FICHIER, {})); 
 // ---------- partage de la liste entre appareils : comparer, fusionner (calculs purs) ----------
 // L'état partagé est mis à plat en petites cases [champ, clé, valeur]. Un changement = [champ, clé, valeur], une suppression = [champ, clé].
 // Le lieu de la météo n'est pas partagé : chaque appareil garde le sien.
-const PARTAGE_MAG = ["domicile", "rayon", "conso", "carburant", "arret", "nb"], PARTAGE_CHAMPS = ["personnes", "seuil", "repas", "perso", "coches", "ajouts", "produits", "plats", "magasins", "prix", "indices"];
+const PARTAGE_MAG = ["domicile", "rayon", "conso", "carburant", "arret", "nb"], PARTAGE_CHAMPS = ["personnes", "seuil", "repas", "perso", "coches", "ajouts", "produits", "plats", "magasins", "prix", "indices", "paquets"];
+// Préférences : envoyées seulement si elles diffèrent du départ, pour qu'un nouvel appareil n'efface pas celles des autres
+const PREFERENCES = { bio: [], fr: [], majoFr: 10, qualite: 10, avis: { Lidl: -1, Aldi: -1 } };
 function aplatir(e) {
   const m = new Map(), mettre = (c, k, v) => { if (v !== undefined) m.set(c + "\n" + k, v); }, g = e.magasins || {}, vus = {};
   for (const c of ["personnes", "seuil"]) mettre(c, "", e[c]);
@@ -3055,11 +3106,12 @@ function aplatir(e) {
   for (const c of ["ajouts", "produits"]) for (const a of e[c] || []) mettre(c, a.nom, a);
   for (const p of e.plats || []) { vus[p.id] = (vus[p.id] || 0) + 1; mettre("plats", p.id + "#" + vus[p.id], p.personnes); }
   for (const k of PARTAGE_MAG) mettre("magasins", k, g[k]);
-  for (const c of ["prix", "indices"]) for (const [k, v] of Object.entries(g[c] || {})) mettre(c, k, v);
+  for (const [k, d] of Object.entries(PREFERENCES)) if (g[k] !== undefined && canonique(g[k]) !== canonique(d)) mettre("magasins", k, g[k]);
+  for (const c of ["prix", "indices", "paquets"]) for (const [k, v] of Object.entries(g[c] || {})) mettre(c, k, v);
   return m;
 }
 function reconstruire(m) {
-  const e = { repas: {}, coches: [], ajouts: [], plats: [], perso: {}, produits: [], magasins: { prix: {}, indices: {} } }, objet = v => v && typeof v === "object" && !Array.isArray(v);
+  const e = { repas: {}, coches: [], ajouts: [], plats: [], perso: {}, produits: [], magasins: { prix: {}, indices: {}, paquets: {}, ...JSON.parse(JSON.stringify(PREFERENCES)) } }, objet = v => v && typeof v === "object" && !Array.isArray(v);
   for (const [cle, v] of m) {
     const i = cle.indexOf("\n"), c = cle.slice(0, i), k = cle.slice(i + 1); if (k === "__proto__") continue;
     if (c === "personnes" || c === "seuil") e[c] = v;
@@ -3068,9 +3120,9 @@ function reconstruire(m) {
     else if (c === "coches") e.coches.push(k);
     else if (c === "ajouts" || c === "produits") { if (objet(v)) e[c].push({ ...v, nom: k }); }
     else if (c === "plats") e.plats.push({ id: k.slice(0, k.lastIndexOf("#")), personnes: v });
-    else if (c === "magasins") { if (PARTAGE_MAG.includes(k)) e.magasins[k] = v; }
+    else if (c === "magasins") { if (PARTAGE_MAG.includes(k) || k in PREFERENCES) e.magasins[k] = v; }
     else if (c === "prix") { if (objet(v)) e.magasins.prix[k] = v; }
-    else if (c === "indices") e.magasins.indices[k] = v;
+    else if (c === "indices" || c === "paquets") e.magasins[c][k] = v;
   }
   return e;
 }
@@ -3122,9 +3174,10 @@ const propre = {
     produits: (e.produits || []).slice(0, 500).map(a => ({ nom: texte(a.nom, 80), rayon: texte(a.rayon, 40), marque: a.marque === true })),
     perso: Object.fromEntries(Object.entries(e.perso || {}).slice(0, 600).filter(([k]) => /^[\w-]{1,60}$/.test(k)).map(([k, x]) => [k, x && Array.isArray(x.ingredients) ? { nom: texte(x.nom, 80), minutes: borne(x.minutes, 1, 600, 30),
         ingredients: x.ingredients.slice(0, 60).filter(i => Number(i.quantite) > 0).map(i => ({ nom: texte(i.nom, 80), quantite: Math.min(1e5, Number(i.quantite)), unite: ["g", "ml", "piece"].includes(i.unite) ? i.unite : "piece", rayon: texte(i.rayon, 40) })) } : null])),
-    magasins: (() => { const g = e.magasins || {}, reel = (x, a, b, d) => Number.isFinite(Number(x)) && x !== null ? Math.min(b, Math.max(a, Number(x))) : d, d = g.domicile, nombres = o => Object.fromEntries(Object.entries(o || {}).slice(0, 40).filter(([, v]) => Number(v) > 0).map(([k, v]) => [texte(k, 40), Number(v)]));
+    magasins: (() => { const g = e.magasins || {}, reel = (x, a, b, d) => Number.isFinite(Number(x)) && x !== null ? Math.min(b, Math.max(a, Number(x))) : d, d = g.domicile, rayons = l => Array.isArray(l) ? [...new Set(l.slice(0, 20).map(x => texte(x, 40)))] : [], nombres = o => Object.fromEntries(Object.entries(o || {}).slice(0, 40).filter(([, v]) => Number(v) > 0).map(([k, v]) => [texte(k, 40), Number(v)]));
         return { domicile: d && Math.abs(d.lat) <= 90 && Math.abs(d.lon) <= 180 ? { nom: texte(d.nom, 120), lat: Number(d.lat), lon: Number(d.lon) } : null, rayon: reel(g.rayon, 2, 40, 10), conso: reel(g.conso, 0, 25, 6.5), carburant: ["e10", "sp98", "gazole", "e85"].includes(g.carburant) ? g.carburant : "e10", arret: reel(g.arret, 0, 30, 3), nb: borne(g.nb, 0, 3, 0),
-            prix: Object.fromEntries(Object.entries(g.prix || {}).slice(0, 800).map(([k, v]) => [texte(k, 80), nombres(v)])), indices: nombres(g.indices) }; })(),
+            prix: Object.fromEntries(Object.entries(g.prix || {}).slice(0, 800).map(([k, v]) => [texte(k, 80), nombres(v)])), indices: nombres(g.indices), paquets: Object.fromEntries(Object.entries(g.paquets || {}).slice(0, 800).filter(([, v]) => Number(v) > 0 && Number(v) <= 50000).map(([k, v]) => [texte(k, 80), Number(v)])),
+            bio: rayons(g.bio), fr: rayons(g.fr), majoFr: reel(g.majoFr, 0, 100, 10), qualite: reel(g.qualite, 0, 50, 10), avis: Object.fromEntries(Object.entries(g.avis || MAG.avis).slice(0, 40).map(([k, v]) => [texte(k, 40), Math.sign(Number(v)) || 0])) }; })(),
     seuil: [70, 80, 90].includes(Number(e.seuil)) ? Number(e.seuil) : 90,
     lieux: lieux.length ? lieux : vide.lieux, lieu: borne(e.lieu, 0, Math.max(0, lieux.length - 1), 0)
 };
@@ -3327,7 +3380,7 @@ return msg;
 // Sortie 1 : questions à poser. Sortie 2 : réponse prête.
 // Lit etat.json et recettes.json, avec les valeurs par défaut
 const DOSSIER = env.get("DOSSIER"), FICHIER = DOSSIER + "/etat.json";
-const MAG = { domicile: null, rayon: 10, conso: 6.5, carburant: "e10", arret: 3, nb: 0, prix: {}, indices: {} };
+const MAG = { domicile: null, rayon: 10, conso: 6.5, carburant: "e10", arret: 3, nb: 0, prix: {}, indices: {}, paquets: {}, bio: [], fr: [], majoFr: 10, qualite: 10, avis: { Lidl: -1, Aldi: -1 } };
 const vide = { v: 0, personnes: 2, repas: {}, coches: [], ajouts: [], plats: [], perso: {}, produits: [], magasins: MAG, seuil: 90, lieu: 0,
     lieux: [{ nom: "Paris", lat: 48.853, lon: 2.349, tz: "Europe/Paris", dep: "Paris" }] };
 const lire = (f, defaut) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return defaut; } };
@@ -3397,9 +3450,57 @@ function calculerListe(etat, recettes) {
     t.q += ing.quantite * r.personnes; total.set(k, t);
   }
   const liste = [...total.values()].map(t => ({ nom: t.nom, rayon: appris.get(t.nom) || t.rayon, q: t.q, unite: t.unite, quantite: quantite(t.q, t.unite) }));
-  for (const a of etat.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: appris.get(a.nom) || (a.rayon && a.rayon !== "Autres" ? a.rayon : rayonDe(a.nom, etat.produits, recettes)), q: a.n || 1, unite: "piece", marque: !!a.marque, quantite: a.n > 1 ? "× " + a.n : "" });
+  for (const a of etat.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: appris.get(a.nom) || (a.rayon && a.rayon !== "Autres" ? a.rayon : rayonDe(a.nom, etat.produits, recettes)), q: a.n || 1, unite: "piece", achat: true, marque: !!a.marque, quantite: a.n > 1 ? "× " + a.n : "" });
   return liste;
 }
+// ---------- paquets entiers : on n'achète pas 80 g de semoule ----------
+// nom:prix du paquet:contenance:unité. Contenance 0 : vendu au poids ou à l'unité, on prend juste ce qu'il faut (prix au kg ou à la pièce).
+// Prix chez Leclerc en ordres de grandeur, écrits à la main : à corriger avec tes tickets.
+const PAQUETS = {
+  "Fruits et légumes": "Ail:1:3:piece,Asperges:8:0:g,Aubergines:3:0:g,Avocat:1.1:0:piece,Bananes:.35:0:piece,Basilic:1.5:1:piece,Betteraves:1.6:500:g,Blettes:3.5:0:g,Brocoli:2.8:0:g,Butternut:2.5:0:g,Carottes:1.4:0:g,Céleri:2:0:g,Champignons:1.6:250:g,Chou blanc:1.8:0:g,Chou-fleur:2.5:0:g,Choux de Bruxelles:2:500:g,Ciboulette:1.2:1:piece,Citron:.5:0:piece,Citron vert:.5:0:piece,Clémentines:.25:0:piece,Concombre:1.2:1:piece,Coriandre:1.2:1:piece,Courge:2.5:0:g,Courgettes:2.6:0:g,Échalotes:1.8:8:piece,Endives:.5:0:piece,Épinards:3:300:g,Fenouil:1.5:0:piece,Fraises:3.5:250:g,Framboises:2.5:125:g,Gingembre:6:0:g,Haricots verts:5:0:g,Kiwi:.4:0:piece,Mâche:1.6:125:g,Mangue:1.8:0:piece,Menthe:1.2:1:piece,Navets:2.5:0:g,Oignon:.3:0:piece,Oignon rouge:.4:0:piece,Oranges:.5:0:piece,Panais:3:0:g,Patate douce:2.8:0:g,Persil:1.2:1:piece,Petits pois:5:0:g,Poireau:.6:0:piece,Poires:.5:0:piece,Poivrons:1:0:piece,Pommes:.4:0:piece,Pommes de terre:1.5:0:g,Potimarron:2.5:0:g,Radis:1.3:1:piece,Raisin:3.5:0:g,Romarin:1.2:1:piece,Roquette:1.6:125:g,Salade verte:1.2:1:piece,Thym:1.2:1:piece,Tomates:3.5:0:g,Tomates cerises:2:250:g",
+  "Boucherie et poisson": "Agneau:18:0:g,Bacon:1.8:100:g,Bavette:20:0:g,Blanc de poulet:5:400:g,Bœuf à mijoter:14:0:g,Bœuf haché:5:350:g,Boudin noir:3:2:piece,Cabillaud:18:0:g,Canard:16:0:g,Chair à saucisse:4:400:g,Chipolatas:4:6:piece,Chorizo:2.5:200:g,Côte de porc:1.6:0:piece,Crevettes:4:200:g,Cuisse de poulet:1.6:0:piece,Diots:6:4:piece,Escalope de dinde:4.5:350:g,Filet mignon:12:0:g,Merguez:4.5:6:piece,Moules:4:1000:g,Pavé de saumon:7.5:2:piece,Poulet entier:8:1:piece,Rôti de porc:9:0:g,Saucisse de Morteau:5:1:piece,Saucisse de Toulouse:5:4:piece,Steak:4:0:piece,Steak haché:4.5:4:piece,Thon frais:24:0:g,Truite:3:0:piece,Veau:22:0:g",
+  "Frais": "Beurre:2.5:250:g,Chèvre:2:180:g,Comté:3.6:200:g,Crème fraîche:1.2:200:g,Crème liquide:1.2:200:ml,Emmental râpé:1.8:200:g,Feta:2.2:200:g,Fromage à raclette:5:400:g,Fromage à tartiner:1.6:150:g,Fromage blanc:1.8:500:g,Fromage frais:1.6:150:g,Fromage:3.5:200:g,Gnocchis:1.5:400:g,Jambon blanc:2.8:4:piece,Jambon cru:2.8:6:piece,Lait:1.1:1000:ml,Lardons:1.8:200:g,Mascarpone:2:250:g,Mozzarella:1.1:1:piece,Œufs:1.7:6:piece,Parmesan:3:150:g,Pâte à pizza:1.5:1:piece,Pâte brisée:1.3:1:piece,Pâte feuilletée:1.4:1:piece,Ravioles:3:240:g,Reblochon:6:450:g,Ricotta:1.7:250:g,Roquefort:2.5:150:g,Saumon fumé:5:140:g,Skyr:2:450:g,Tofu:2.2:200:g,Tomme:3.5:250:g,Yaourts:1.6:4:piece",
+  "Épicerie": "Amandes:3:200:g,Anchois:2.5:100:g,Biscuits:2:200:g,Bouillon cube:1.5:10:piece,Boulgour:1.7:500:g,Câpres:1.5:60:g,Chapelure:1.3:400:g,Chocolat:2.2:200:g,Chocolat noir:2.2:200:g,Concentré de tomate:1:140:g,Coquillettes:.9:500:g,Cornichons:2:200:g,Couscous:1.1:500:g,Croûtons:.9:100:g,Cumin:1.5:40:g,Curry:1.5:40:g,Farine:1.1:1000:g,Flocons d'avoine:1.4:500:g,Galettes de sarrasin:2:4:piece,Haricots blancs:1.1:250:g,Haricots rouges:1.1:250:g,Herbes de Provence:1.2:20:g,Huile d'olive:6.5:750:ml,Huile de tournesol:2.2:1000:ml,Lait de coco:2:400:ml,Lasagnes:1.3:500:g,Lentilles:1.8:500:g,Lentilles corail:2:500:g,Levure chimique:.8:55:g,Levure de boulanger:1.2:40:g,Maïs:1:285:g,Maïzena:1.8:400:g,Mayonnaise:1.8:235:g,Miel:4.5:500:g,Moutarde:1.3:370:g,Noisettes:3.5:200:g,Noix:3:125:g,Nouilles:1:250:g,Olives:1.6:200:g,Paprika:1.5:40:g,Pain:1:250:g,Pain burger:1.5:4:piece,Pain de mie:1.6:20:piece,Pâte de curry:2:110:g,Pâtes:.9:500:g,Pesto:2.2:190:g,Pignons de pin:4:80:g,Pois cassés:1.8:500:g,Pois chiches:1:265:g,Poivre:2:50:g,Polenta:1.7:500:g,Quinoa:3:400:g,Riz:2.2:1000:g,Riz arborio:2:500:g,Riz basmati:2.5:1000:g,Sardines en boîte:1.3:1:piece,Sauce soja:1.9:150:ml,Sauce tomate:1.3:400:g,Sel:.8:1000:g,Semoule:1.1:500:g,Spaghetti:.9:500:g,Sucre:1.6:1000:g,Sucre vanillé:1:75:g,Tagliatelles:1.5:500:g,Thon en boîte:1.8:112:g,Tomates pelées:.9:400:g,Tortillas:1.8:8:piece,Vermicelles de riz:1.5:250:g,Vinaigre balsamique:2.3:500:ml,Chips:1.7:150:g,Compote:1.9:4:piece,Ketchup:2:500:g",
+  "Surgelés": "Épinards surgelés:2:1000:g,Frites:2.2:1000:g,Fruits rouges surgelés:3.5:450:g,Glace:3:500:g,Haricots verts surgelés:2:1000:g,Légumes pour wok:2.8:750:g,Petits pois surgelés:2:1000:g,Pizza surgelée:3:1:piece,Poêlée de légumes:3:750:g,Poisson pané:3:10:piece",
+  "Petit-déjeuner": "Café:3.5:250:g,Céréales:3:375:g,Confiture:2.2:370:g,Pâte à tartiner:3.5:400:g,Thé:2.5:25:piece,Brioche:2.2:400:g",
+  "Boissons": "Bière:5:6:piece,Eau:2.5:9000:ml,Jus d'orange:2.2:1000:ml,Sirop:2.5:750:ml,Soda:1.9:1500:ml,Vin blanc:4:750:ml,Vin rouge:4:750:ml",
+  "Maison": "Dentifrice:2.2:1:piece,Éponges:1.5:3:piece,Essuie-tout:3:4:piece,Gel douche:2.5:1:piece,Lessive:8:1:piece,Liquide vaisselle:2:1:piece,Papier toilette:4:12:piece,Sacs poubelle:2.5:20:piece,Savon:2:1:piece,Shampoing:3:1:piece"
+};
+// Produit inconnu : prix moyen d'un article du rayon (ordre de grandeur) et contenance courante
+const PAQUET_RAYON = { "Fruits et légumes": [2.5, 500], "Boucherie et poisson": [5.5, 400], "Frais": [2.3, 200], "Épicerie": [2, 400], "Surgelés": [3.2, 600], "Petit-déjeuner": [2.8, 400], "Boissons": [2.8, 1000], "Maison": [3.5, 1], "Autres": [2.5, 400] };
+let tablePaquets;
+function dicoPaquets() {
+  if (tablePaquets) return tablePaquets; tablePaquets = { noms: new Map(), mots: new Map() };
+  for (const [rayon, l] of Object.entries(PAQUETS)) for (const x of l.split(",")) { const [nom, p, c, unite] = x.split(":"), o = { nom, prix: Number(p), contenance: Number(c), unite, rayon, source: "repère" }; tablePaquets.noms.set(sansAccent(nom), o); const k = motsProduit(nom).join(" "); if (!tablePaquets.mots.has(k)) tablePaquets.mots.set(k, o); }
+  return tablePaquets;
+}
+// Paquet habituel d'un produit. « Yaourts aux fraises » prend celui des yaourts, mais seulement s'il est du même rayon
+function paquetDe(x, cfg = {}) {
+  const t = dicoPaquets(), m = motsProduit(x.nom), rayon = x.rayon || "Autres"; let o = t.noms.get(sansAccent(x.nom));
+  for (let i = 0; i < m.length && !o; i++) for (let n = Math.min(3, m.length - i); n && !o; n--) { const c = t.mots.get(m.slice(i, i + n).join(" ")); if (c && c.rayon === rayon) o = c; }
+  if (o && rayon === "Surgelés" && o.rayon !== rayon) o = t.noms.get(sansAccent(x.nom + " surgelés")) || o;
+  if (o && !x.achat && x.unite === "piece" && o.unite !== "piece" && o.contenance) o = { ...o, unite: "piece", contenance: 1 };      // « un quart de reblochon » : la pièce est le paquet
+  if (o && x.achat && !o.contenance) o = o.unite === "piece" ? (/[sx]$/.test(o.nom) ? { ...o, prix: o.prix * 6, contenance: 6 } : { ...o, contenance: 1 }) : { ...o, prix: o.rayon === "Boucherie et poisson" ? o.prix / 2 : o.prix, contenance: o.rayon === "Boucherie et poisson" ? 500 : 1000 };   // « Pommes » demandé à la main : un filet, pas une seule
+  if (!o || (!x.achat && o.unite !== x.unite)) { const [prix, c] = PAQUET_RAYON[rayon] || PAQUET_RAYON.Autres; o = { nom: x.nom, prix, contenance: x.achat || x.unite === "piece" ? 1 : c, unite: x.unite, rayon, source: "inconnu" }; }
+  const taille = (cfg.paquets || {})[x.nom]; return taille > 0 && taille !== o.contenance ? { ...o, prix: o.contenance ? o.prix * taille / o.contenance : o.prix * (o.unite === "piece" ? taille : taille / 1000), contenance: taille } : o;
+}
+// Combien acheter pour une ligne de la liste. x.achat : tu as demandé n articles toi-même, sinon c'est un besoin de recette
+function achatDe(x, cfg) {
+  const p = paquetDe(x, cfg), base = p.unite === "piece" ? 1 : 1000;
+  if (x.achat) return { ...p, n: x.q || 1, besoin: null, quantite: (x.q || 1) * p.contenance / base, cout: p.prix * (x.q || 1) };
+  if (!p.contenance) { const q = p.unite === "piece" ? Math.ceil(x.q - 1e-9) : x.q; return { ...p, n: 0, besoin: x.q, quantite: q / base, cout: p.prix * q / base }; }
+  const n = Math.max(1, Math.ceil(x.q / p.contenance - .05));        // 5 % de tolérance : 510 g de pâtes se font avec un paquet de 500 g
+  return { ...p, n, besoin: x.q, quantite: n * p.contenance / base, cout: p.prix * n };
+}
+// ---------- bio et français ----------
+// Bio : + 60 %, écart mesuré par Que Choisir sur les fruits et légumes en 2025, étendu aux autres rayons faute de chiffre.
+// Français : aucun surcoût fiable publié, le pourcentage est un réglage. Certains produits ne poussent pas en métropole.
+const SURCOUT_BIO = 1.6, PAS_FRANCAIS = /\b(bananes?|avocats?|mangues?|ananas|papayes?|litchis?|gingembre|citrons? verts?|cafe|the|chocolat|cacao|lait de coco|noix de coco|riz basmati|cumin|curry|paprika|poivre|cannelle|vanille|pate de curry|sauce soja|vermicelles?|dattes?|cacahuetes?|noix de cajou)\b/;
+function voeux(x, cfg) {
+  const r = x.rayon || "Autres", l = []; if (r !== "Maison" && (cfg.bio || []).includes(r)) l.push("bio");
+  if (r !== "Maison" && (cfg.fr || []).includes(r) && !PAS_FRANCAIS.test(sansAccent(x.nom))) l.push("France"); return l;
+}
+const surcout = (x, cfg) => { const v = voeux(x, cfg); return (v.includes("bio") ? SURCOUT_BIO : 1) * (v.includes("France") ? 1 + (cfg.majoFr ?? 10) / 100 : 1); };
 // ---------- où acheter : calculs purs, sans affichage (testés par test_courses.js) ----------
 // Niveaux de prix par enseigne, base 100 = E.Leclerc.
 // "publié" : Que Choisir, palmarès de décembre 2026 (drives) ; Lidl et Aldi : enquête de février 2025, autre panier.
@@ -3415,38 +3516,34 @@ const ENSEIGNES = {
 const SANS_MARQUES = ["Lidl", "Aldi"];                       // peu de grandes marques en rayon
 const enseigneDe = (nom, marque) => { for (const t of [marque, nom]) for (const [k, v] of Object.entries(ENSEIGNES)) if (t && v[2].test(t)) return k; return null; };
 
-// Prix indicatifs chez Leclerc (€ par kg, par litre ou par pièce) : ordres de grandeur écrits à la main, à corriger avec tes tickets
-const PRIX_REPERE = { "Pâtes": 1.6, "Bœuf haché": 14, "Sauce tomate": 3, "Oignon": .3, "Emmental râpé": 9, "Lardons": 9, "Œufs": .28, "Parmesan": 20, "Pâte brisée": 1.3, "Crème fraîche": 5, "Salade verte": 1.2, "Cuisse de poulet": 1.6, "Riz": 2.4, "Haricots verts": 3, "Blanc de poulet": 13, "Lait de coco": 5, "Pâte de curry": 18, "Haricots rouges": 3, "Tomates pelées": 2.2, "Pavé de saumon": 3.6, "Brocoli": 2.8, "Pommes de terre": 1.5, "Citron": .5, "Poisson pané": .5, "Lait": 1.1, "Beurre": 10, "Champignons": 5, "Carottes": 1.4, "Poireau": .6, "Pain": 4, "Fromage à tartiner": 9, "Lentilles": 3.5, "Saucisse de Toulouse": 1.6, "Reblochon": 6, "Courgettes": 2.6, "Jambon blanc": .7, "Pâte à pizza": 1.5, "Mozzarella": 1.1, "Pain de mie": .1, "Croûtons": 9, "Semoule": 2.2, "Pois chiches": 3, "Nouilles": 4, "Poêlée de légumes": 4.5, "Sauce soja": 9, "Riz arborio": 4, "Galettes de sarrasin": .5,
-  "Café": 4.5, "Thé": 2.5, "Céréales": 3, "Confiture": 2.2, "Jus d'orange": 2.2, "Yaourts": 2, "Fromage": 3.5, "Pommes": 3, "Bananes": 2, "Clémentines": 3.5, "Tomates": 3.5, "Ail": 1, "Huile d'olive": 9, "Sel": .8, "Sucre": 1.6, "Farine": 1.1, "Chocolat": 2.2, "Biscuits": 2, "Eau": 2.5, "Papier toilette": 4, "Essuie-tout": 3, "Liquide vaisselle": 2, "Lessive": 8, "Sacs poubelle": 2.5, "Savon": 2, "Dentifrice": 2.2 };
-const PRIX_DEFAUT = 2.5;
-
-// Prix d'une ligne de la liste dans une enseigne. Ton prix relevé passe avant tout, puis il est transposé aux autres enseignes.
+// Prix d'une ligne dans une enseigne, en paquets entiers. Ton prix relevé (au kg, au litre ou à la pièce) passe avant tout, puis il est transposé aux autres enseignes.
 function prixLigne(x, enseigne, cfg) {
-  const releves = (cfg.prix || {})[x.nom] || {}, indice = e => (cfg.indices || {})[e] ?? (ENSEIGNES[e] || [110])[0], q = x.unite === "g" || x.unite === "ml" ? x.q / 1000 : x.q || 1;
-  if (releves[enseigne] != null) return { prix: releves[enseigne] * q, source: "ticket" };
-  if (x.marque && SANS_MARQUES.includes(enseigne)) return { prix: Infinity, source: "absent" };
+  const releves = (cfg.prix || {})[x.nom] || {}, indice = e => (cfg.indices || {})[e] ?? (ENSEIGNES[e] || [110])[0], a = achatDe(x, cfg), ligne = (prix, source) => ({ prix, source, n: a.n, contenance: a.contenance, unitePaquet: a.unite, besoin: a.besoin, part: a.besoin === null || !a.n ? 1 : Math.min(1, a.besoin / (a.n * a.contenance)) });
+  if (releves[enseigne] != null) return ligne(releves[enseigne] * a.quantite, "ticket");
+  if (x.marque && SANS_MARQUES.includes(enseigne)) return ligne(Infinity, "absent");
   const connus = Object.entries(releves).filter(([e]) => ENSEIGNES[e]);
-  if (connus.length) return { prix: connus.reduce((s, [e, p]) => s + p / indice(e), 0) / connus.length * indice(enseigne) * q, source: "ticket transposé" };
-  const repere = PRIX_REPERE[x.nom];
-  return { prix: (repere ?? PRIX_DEFAUT) * q * indice(enseigne) / 100, source: repere == null ? "inconnu" : "repère" };
+  if (connus.length) return ligne(connus.reduce((s, [e, p]) => s + p / indice(e), 0) / connus.length * indice(enseigne) * a.quantite, "ticket transposé");
+  return ligne(a.cout * surcout(x, cfg) * indice(enseigne) / 100, a.source);
 }
+// Ton avis sur une enseigne (-1, 0 ou 1) pèse sur le choix, jamais sur le prix affiché : à 10 %, une enseigne évitée doit être 10 % moins chère pour gagner
+const poidsAvis = (enseigne, cfg) => 1 - ((cfg.avis || {})[enseigne] || 0) * (cfg.qualite || 0) / 100;
 // km[i][j] : distances, 0 = domicile, i = magasin i-1. Renvoie le meilleur choix pour 1, 2 et 3 magasins, et celui conseillé.
 function planMagasins(liste, magasins, km, cfg) {
-  const euroKm = cfg.conso / 100 * cfg.litre, n = magasins.length, lignes = magasins.map(m => liste.map(x => prixLigne(x, m.enseigne, cfg)));
+  const euroKm = cfg.conso / 100 * cfg.litre, n = magasins.length, lignes = magasins.map(m => liste.map(x => prixLigne(x, m.enseigne, cfg))), poids = magasins.map(m => poidsAvis(m.enseigne, cfg));
   const tour = ids => { const s = ids.map(i => i + 1); let best = Infinity; const p = (reste, pos, d) => { if (d >= best) return; if (!reste.length) { best = Math.min(best, d + km[pos][0]); return; } reste.forEach((v, k) => p(reste.filter((_, z) => z !== k), v, d + km[pos][v])); }; p(s, 0, 0); return best; };
   const evaluer = ids => {
-    let courses = 0; const parts = ids.map(() => []), absents = [];
-    liste.forEach((x, l) => { let b = -1; ids.forEach((m, k) => { if (b < 0 || lignes[m][l].prix < lignes[ids[b]][l].prix) b = k; }); if (!isFinite(lignes[ids[b]][l].prix)) { absents.push(x.nom); return; } courses += lignes[ids[b]][l].prix; parts[b].push({ ...x, ...lignes[ids[b]][l] }); });
-    const d = tour(ids); return { ids, courses, km: d, essence: d * euroKm, total: courses + d * euroKm, parts, absents };
+    let courses = 0, juge = 0; const parts = ids.map(() => []), absents = [];
+    liste.forEach((x, l) => { let b = -1; ids.forEach((m, k) => { if (b < 0 || lignes[m][l].prix * poids[m] < lignes[ids[b]][l].prix * poids[ids[b]]) b = k; }); if (!isFinite(lignes[ids[b]][l].prix)) { absents.push(x.nom); return; } courses += lignes[ids[b]][l].prix; juge += lignes[ids[b]][l].prix * poids[ids[b]]; parts[b].push({ ...x, ...lignes[ids[b]][l] }); });
+    const d = tour(ids); return { ids, courses, km: d, essence: d * euroKm, total: courses + d * euroKm, note: juge + d * euroKm, parts, absents };
   };
   const meilleurs = [null, null, null], tous = [];
-  const mieux = (a, b) => !b || a.absents.length < b.absents.length || (a.absents.length === b.absents.length && a.total < b.total);
+  const mieux = (a, b) => !b || a.absents.length < b.absents.length || (a.absents.length === b.absents.length && a.note < b.note);
   for (let i = 0; i < n; i++) { const a = evaluer([i]); tous.push(a); if (mieux(a, meilleurs[0])) meilleurs[0] = a;
     for (let j = i + 1; j < n; j++) { const b = evaluer([i, j]); if (b.parts.every(p => p.length) && mieux(b, meilleurs[1])) meilleurs[1] = b;
       for (let k = j + 1; k < n; k++) { const c = evaluer([i, j, k]); if (c.parts.every(p => p.length) && mieux(c, meilleurs[2])) meilleurs[2] = c; } } }
   // Un arrêt de plus doit valoir le coup : trouver un article manquant, ou économiser au moins cfg.arret euros
-  let conseil = 1; for (const k of [2, 3]) { const a = meilleurs[conseil - 1], b = meilleurs[k - 1]; if (a && b && (b.absents.length < a.absents.length || (b.absents.length === a.absents.length && a.total - b.total >= cfg.arret * (k - conseil)))) conseil = k; }
-  tous.sort((a, b) => a.absents.length - b.absents.length || a.total - b.total);
+  let conseil = 1; for (const k of [2, 3]) { const a = meilleurs[conseil - 1], b = meilleurs[k - 1]; if (a && b && (b.absents.length < a.absents.length || (b.absents.length === a.absents.length && a.note - b.note >= cfg.arret * (k - conseil)))) conseil = k; }
+  tous.sort((a, b) => a.absents.length - b.absents.length || a.note - b.note);
   return { meilleurs, conseil, classement: tous };
 }
 // Magasins habituellement ouverts ? (règle générale : dimanche matin seulement, fermés les 25 décembre et 1er janvier)
@@ -3466,7 +3563,7 @@ function creneauxCalmes(depuis, jours = 3) {
 }
 const etat = lireEtat(), g = etat.magasins, chez = g.domicile || etat.lieux[etat.lieu] || etat.lieux[0], q = msg.req.query || {}, arrondi = x => Math.round(x * 100) / 100;
 const d = { lat: Number(chez.lat.toFixed(3)), lon: Number(chez.lon.toFixed(3)) };      // à 100 m environ : l'adresse exacte ne sort pas
-const cle = [d.lat, d.lon, g.rayon].join(), JOUR = 86400000, echec = (code, t) => { msg.headers = {}; msg.statusCode = code; msg.payload = { erreur: t }; return [null, msg]; };
+const cle = [d.lat, d.lon, g.rayon, "v2"].join(), JOUR = 86400000, echec = (code, t) => { msg.headers = {}; msg.statusCode = code; msg.payload = { erreur: t }; return [null, msg]; };
 const garde = flow.get("magasins"), bonne = garde && garde.cle === cle, essence = flow.get("carburant"), cleEssence = cle + g.carburant;
 msg.etape = (msg.etape || 0) + 1; msg.agent = "EcranMaison/1.0"; msg.requestTimeout = 6000;
 const liste = calculerListe(etat, fusionRecettes(lire(DOSSIER + "/recettes.json", { recettes: [] }).recettes, etat.perso)).filter(x => !etat.coches.includes(x.nom));
@@ -3491,32 +3588,39 @@ if (msg.etape === 2) {
     else if (R.photon && Array.isArray(R.photon.features)) brut = R.photon.features.map(f => ({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], nom: f.properties.name || "", horaires: "", ville: f.properties.city || "" }));
     msg.recu = {}; msg.aFaire = [];
     if (brut) {
+        const vus = R.photon && Array.isArray(R.photon.features) ? R.photon.features.filter(f => f.properties.city).map(f => ({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], ville: f.properties.city })) : [];
+        for (const m of brut) if (!m.ville && m.lat) { const v = vus.find(o => vol(o, m) < .2); if (v) m.ville = v.ville; }
         const parEnseigne = {};
         msg.magasins = brut.map(m => ({ lat: m.lat, lon: m.lon, nom: String(m.nom).slice(0, 60), ville: m.ville, horaires: String(m.horaires).slice(0, 120), enseigne: enseigneDe(m.nom, m.marque) })).filter(m => m.lat && m.lon && m.enseigne).sort((a, b) => vol(d, a) - vol(d, b))
             .filter((m, i, t) => !t.slice(0, i).some(o => o.enseigne === m.enseigne && vol(o, m) < .3)).filter(m => (parEnseigne[m.enseigne] = (parEnseigne[m.enseigne] || 0) + 1) <= 2).slice(0, 20);
         if (!msg.magasins.length) return echec(404, "aucune enseigne connue à moins de " + g.rayon + " km");
         msg.horaires = !!(R.overpass && R.overpass.elements && R.overpass.elements.length);
         msg.aFaire.push(["trajets", "https://router.project-osrm.org/table/v1/driving/" + [d, ...msg.magasins].map(p => p.lon.toFixed(5) + "," + p.lat.toFixed(5)).join(";") + "?annotations=distance"]);
+        msg.magasins.map((m, i) => [m, i]).filter(([m]) => !m.ville).slice(0, 8).forEach(([m, i]) => msg.aFaire.push(["ville" + i, `https://geo.api.gouv.fr/communes?lat=${m.lat.toFixed(5)}&lon=${m.lon.toFixed(5)}&fields=nom`]));   // commune officielle quand la carte ne la donne pas
     } else if (!bonne) return echec(502, "le service de cartes ne répond pas");
     return [msg, null];
 }
 if (msg.magasins) {
+    msg.magasins.forEach((m, i) => { const v = R["ville" + i]; if (!m.ville && Array.isArray(v) && v[0]) m.ville = String(v[0].nom).slice(0, 60); });
     const P = [d, ...msg.magasins], t = R.trajets && R.trajets.distances;
     const juste = Array.isArray(t) && t.length === P.length && t.every(l => l.every(x => typeof x === "number"));
     flow.set("magasins", { cle, lu: Date.now(), horaires: msg.horaires, estime: !juste, magasins: msg.magasins, km: juste ? t.map(l => l.map(m => m / 1000)) : P.map(a => P.map(b => 1.35 * vol(a, b))) });
 }
 const M = flow.get("magasins"), C = flow.get("carburant"), litre = C && C.cle === cleEssence ? C.litre : 1.9, maintenant = new Date(), creneaux = creneauxCalmes(maintenant), ouvert = ouvertHabituel(maintenant);
 const voulue = Number(q.quand), quand = voulue > maintenant - 3600000 && voulue < +maintenant + 8 * JOUR ? new Date(voulue) : ouvert || !creneaux.length ? maintenant : creneaux[0].t, foule = affluence(quand), seuil = seuilArret(g.arret, foule);
-const P = planMagasins(liste, M.magasins, M.km, { conso: g.conso, litre, arret: seuil, prix: g.prix, indices: g.indices }), nb = g.nb || P.conseil, plan = P.meilleurs[nb - 1], un = P.meilleurs[0];
+const P = planMagasins(liste, M.magasins, M.km, { ...g, conso: g.conso, litre, arret: seuil }), nb = g.nb || P.conseil, plan = P.meilleurs[nb - 1], un = P.meilleurs[0];
 const r = { nb, conseil: P.conseil, foule, seuil: arrondi(seuil), ouvert, quand: quand === maintenant ? 0 : +quand, creneaux: creneaux.map(c => +c.t), litre, stations: C && C.cle === cleEssence ? C.n : 0, estime: M.estime };
 if (plan) {
     const tout = plan.parts.flat();
     Object.assign(r, { total: arrondi(plan.total), courses: arrondi(plan.courses), essence: arrondi(plan.essence), km: Math.round(plan.km * 10) / 10, gain: nb > 1 && un ? arrondi(un.total - plan.total) : 0, absents: plan.absents,
         tickets: tout.filter(x => x.source.startsWith("ticket")).length, inconnus: tout.filter(x => x.source === "inconnu").length,
-        plan: plan.ids.map((id, k) => { const m = M.magasins[id]; return { nom: m.nom, ville: m.ville, km: Math.round(M.km[0][id + 1] * 10) / 10, prix: arrondi(plan.parts[k].reduce((s, x) => s + x.prix, 0)), niveau: g.indices[m.enseigne] != null ? "réglé par toi" : ENSEIGNES[m.enseigne][1], horaires: m.horaires, lat: m.lat, lon: m.lon, articles: plan.parts[k].map(x => x.nom) }; }) });
+        plan: plan.ids.map((id, k) => { const m = M.magasins[id]; return { nom: m.nom, ville: m.ville, km: Math.round(M.km[0][id + 1] * 10) / 10, prix: arrondi(plan.parts[k].reduce((s, x) => s + x.prix, 0)), niveau: g.indices[m.enseigne] != null ? "réglé par toi" : ENSEIGNES[m.enseigne][1], horaires: m.horaires, lat: m.lat, lon: m.lon, avis: (g.avis || {})[m.enseigne] || 0, articles: plan.parts[k].map(x => [x.nom, x.n, x.contenance, x.unitePaquet, x.besoin, arrondi(x.prix), x.source === "inconnu" ? 1 : 0, voeux(x, g).join(", ")]) }; }) });
+    r.utilise = arrondi(tout.reduce((s, x) => s + x.prix * x.part, 0));
+    const eco = P.classement.filter(c => c.absents.length <= plan.absents.length).sort((a, b) => a.total - b.total)[0];      // moins cher, mais écarté par ton avis
+    if (nb === 1 && eco && eco.total < plan.total - .01) r.moinsCher = [M.magasins[eco.ids[0]].nom, M.magasins[eco.ids[0]].ville, arrondi(plan.total - eco.total)];
 }
-const tete = P.classement[0]; r.proches = P.classement.filter(c => c.absents.length === tete.absents.length && c.total <= tete.total * 1.05).length;
-r.classement = P.classement.slice(0, 8).map(c => [M.magasins[c.ids[0]].nom, Math.round(c.km * 5) / 10, arrondi(c.total), c.absents.length]);
+const tete = P.classement[0]; r.proches = P.classement.filter(c => c.absents.length === tete.absents.length && c.note <= tete.note * 1.05).length;
+r.classement = P.classement.slice(0, 8).map(c => [M.magasins[c.ids[0]].nom, Math.round(M.km[0][c.ids[0] + 1] * 10) / 10, arrondi(c.total), c.absents.length, M.magasins[c.ids[0]].ville, (g.avis || {})[M.magasins[c.ids[0]].enseigne] || 0]);
 if (q.partie === "court") { r.classement = r.classement.slice(0, 3); (r.plan || []).forEach(m => { delete m.articles; delete m.lat; delete m.lon; }); }   // pour un vrai ESP32
 msg.headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }; msg.statusCode = 200; msg.payload = r;
 return [null, msg];
@@ -3598,7 +3702,7 @@ function calculerListe(etat, recettes) {
     t.q += ing.quantite * r.personnes; total.set(k, t);
   }
   const liste = [...total.values()].map(t => ({ nom: t.nom, rayon: appris.get(t.nom) || t.rayon, q: t.q, unite: t.unite, quantite: quantite(t.q, t.unite) }));
-  for (const a of etat.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: appris.get(a.nom) || (a.rayon && a.rayon !== "Autres" ? a.rayon : rayonDe(a.nom, etat.produits, recettes)), q: a.n || 1, unite: "piece", marque: !!a.marque, quantite: a.n > 1 ? "× " + a.n : "" });
+  for (const a of etat.ajouts) if (!liste.some(x => x.nom === a.nom)) liste.push({ nom: a.nom, rayon: appris.get(a.nom) || (a.rayon && a.rayon !== "Autres" ? a.rayon : rayonDe(a.nom, etat.produits, recettes)), q: a.n || 1, unite: "piece", achat: true, marque: !!a.marque, quantite: a.n > 1 ? "× " + a.n : "" });
   return liste;
 }
 // Rayon d'une fiche Open Food Facts : ses catégories d'abord, puis son nom
@@ -4020,6 +4124,16 @@ function choisir(j, q) {
 }
 
 // ---------- courses ----------
+// Contenance lisible : 500 g, 1 l, 6 pièces ; et « 1 paquet de 500 g, tu en utilises 80 g (16 %) »
+const court = x => x.toLocaleString("fr-FR", { maximumFractionDigits: 2 }), mesure = (v, u) => u === "piece" ? court(v) + (v > 1 ? " pièces" : " pièce") : v >= 1000 ? court(v / 1000) + (u === "g" ? " kg" : " l") : nb(Math.round(v), 0) + " " + u;
+function phraseAchat(n, contenance, u, besoin) {
+  if (!n) return (u === "piece" ? mesure(Math.ceil(besoin), u) : mesure(besoin, u)) + ", juste ce qu'il faut";
+  const seul = u === "piece" && contenance === 1, achat = seul ? (n > 1 ? "× " + n : "") : `${n} × ${mesure(contenance, u)}`;
+  if (besoin === null || besoin === undefined) return achat || "1 article";
+  const part = Math.min(100, Math.round(besoin / (n * contenance) * 100));
+  return `${seul ? `${n} entier${n > 1 ? "s" : ""}` : achat}, ${part >= 99 ? "tout est utilisé" : `utilisé : ${mesure(besoin, u)} (${part} %)`}`;
+}
+const souhaits = x => voeux(x, G());
 const listeCourses = () => calculerListe(E, RECETTES), leRayon = nom => rayonDe(nom, E.produits, RECETTES);
 function parRayon(liste) { return [...new Set([...RAYONS, ...liste.map(x => x.rayon)])].map(n => [n, liste.filter(x => x.rayon === n).sort((a, b) => a.nom.localeCompare(b.nom, "fr"))]).filter(x => x[1].length); }
 function vueCourses() {
@@ -4027,7 +4141,7 @@ function vueCourses() {
   const barre = el("div", { class: "barre" }, el("h1", { style: "flex:1" }, !liste.length ? "Courses" : reste.length ? `${reste.length} à acheter` : "Tout est acheté"), el("button", { clic: () => ajouter() }, "+ Ajouter"), el("button", { disabled: !reste.length, clic: () => ouAcheter() }, "Où acheter ?"), el("button", { disabled: !liste.length, clic: () => confirmer("Recommencer la liste ? Les recettes sans jour, les articles ajoutés et les coches seront effacés. Les repas de la semaine restent.", () => { E.ajouts = []; E.plats = []; E.coches = []; garder(); dessiner(); }) }, "Vider"), el("button", { class: "on", disabled: !reste.length, clic: () => exporter(reste) }, AUTONOME ? "Partager" : "Vers le téléphone"));
   if (!liste.length) return [barre, el("div", { class: "vide" }, "Rien à acheter pour l'instant. Touche « + Ajouter » pour prendre des recettes ou des produits, sans choisir de jour.")];
   const basculer = x => { const haut = VUE.querySelector(".zone").scrollTop; E.coches = E.coches.includes(x.nom) ? E.coches.filter(y => y !== x.nom) : [...E.coches, x.nom]; garder(); dessiner(); VUE.querySelector(".zone").scrollTop = haut; };
-  return [barre, el("div", { class: "zone" }, el("div", { class: "liste" }, parRayon(liste).map(([n, l]) => el("section", {}, el("h2", {}, n), l.map(x => { const fait = E.coches.includes(x.nom); return el("button", { class: fait ? "fait" : "", role: "checkbox", "aria-checked": fait, clic: () => basculer(x) }, el("span", { class: "case" }, fait ? "✓" : ""), el("span", { class: "nom" }, x.nom), el("span", { class: "doux" }, x.quantite)); })))))];
+  return [barre, el("div", { class: "zone" }, el("div", { class: "liste" }, parRayon(liste).map(([n, l]) => el("section", {}, el("h2", {}, n), l.map(x => { const fait = E.coches.includes(x.nom); return el("button", { class: fait ? "fait" : "", role: "checkbox", "aria-checked": fait, clic: () => basculer(x) }, el("span", { class: "case" }, fait ? "✓" : ""), el("span", { class: "nom" }, x.nom, souhaits(x).map(v => el("span", { class: "voeu" }, v))), el("span", { class: "doux" }, x.quantite)); })))))];
 }
 function ajouter(onglet = "produits") {
   const corps = el("div", { class: "zone" }), champ = el("input", { type: "text", placeholder: onglet === "produits" ? "Chercher ou écrire : eau volvic, lessive…" : "Chercher une recette…", maxlength: 80, "aria-label": "Chercher" });
@@ -4102,7 +4216,7 @@ function verifierImport({ recettes, produits, erreurs }) {
   const prix = produits.filter(p => p.prix && enseigneDe(p.magasin)).length;
   const valider = () => {
     for (const x of recettes) { const deja = RECETTES.find(y => y.nom.toLowerCase() === x.nom.toLowerCase()); E.perso[deja ? deja.id : nouvelId(x.nom)] = recettePropre(x); majRecettes(); }
-    for (const p of produits) { E.produits = E.produits.filter(y => y.nom !== p.nom); E.produits.push({ nom: p.nom, rayon: p.rayon, marque: p.marque }); const e = enseigneDe(p.magasin); if (p.prix && e) (E.magasins.prix[p.nom] ||= {})[e] = p.prix; }
+    for (const p of produits) { E.produits = E.produits.filter(y => y.nom !== p.nom); E.produits.push({ nom: p.nom, rayon: p.rayon, marque: p.marque }); const e = enseigneDe(p.magasin); if (p.prix && e) { const a = achatDe({ nom: p.nom, rayon: p.rayon, unite: "piece", q: 1, achat: true }, G()); (E.magasins.prix[p.nom] ||= {})[e] = Math.round(p.prix / a.contenance * baseAchat(a) * 10000) / 10000; } }
     garder(); gererRecettes(); dire("Import terminé");
   };
   ouvrirDessus("Vérifier avant d'ajouter", [el("div", { class: "zone" }, el("h2", {}, `${recettes.length} recette(s)`), el("ul", { class: "texte" }, recettes.map(x => el("li", {}, `${x.nom} : ${x.ingredients.length} ingrédient(s)` + (RECETTES.some(y => y.nom.toLowerCase() === x.nom.toLowerCase()) ? ", remplace celle qui existe" : "")))), el("h2", { style: "margin-top:10px" }, `${produits.length} produit(s), ${prix} prix`), el("p", { class: "doux" }, produits.map(p => p.nom).join(", ")),
@@ -4117,24 +4231,48 @@ async function ouAcheter(depart = 0) {
   try { await enregistrer(); r = await api("magasins" + (depart ? "?quand=" + depart : "")); }
   catch (e) { if (!corps.isConnected) return; choix.replaceChildren(el("button", { clic: reglagesMagasins }, "Domicile et réglages")); corps.replaceChildren(el("div", { class: "vide" }, "Recherche impossible : " + (e instanceof TypeError ? "pas de connexion" : e.message) + ". Réessaie dans un moment.")); return; }
   if (!corps.isConnected) return;
-  choix.replaceChildren(el("span", { class: "doux" }, "Magasins"), ...[1, 2, 3].map(k => el("button", { class: k === r.nb ? "on" : "", "aria-pressed": k === r.nb, clic: () => { G().nb = k === r.conseil ? 0 : k; garder(); ouAcheter(depart); } }, k + (k === r.conseil ? " (conseillé)" : ""))), el("button", { class: "pousse", clic: reglagesMagasins }, "Domicile et réglages"));
+  choix.replaceChildren(el("span", { class: "doux" }, "Magasins"), ...[1, 2, 3].map(k => el("button", { class: k === r.nb ? "on" : "", "aria-pressed": k === r.nb, clic: () => { G().nb = k === r.conseil ? 0 : k; garder(); ouAcheter(depart); } }, k + (k === r.conseil ? " (conseillé)" : ""))), el("button", { class: "pousse", clic: () => preferences(depart) }, "Mes préférences"), el("button", { clic: reglagesMagasins }, "Réglages"));
   if (!r.plan) { corps.replaceChildren(el("div", { class: "vide" }, `Aller dans ${r.nb} magasins n'apporte rien ici : tout est au meilleur prix estimé avec moins d'arrêts. Ajoute des prix de tes tickets pour affiner.`)); return; }
   const tuile = (nom, v) => el("div", {}, el("span", { class: "doux petit" }, nom), el("b", {}, euro(v))), quandNom = t => { const d = new Date(t); return `${majuscule(d.toLocaleDateString("fr-FR", { weekday: "long" }))} ${d.getHours()} h, plus calme`; };
   corps.replaceChildren(...[el("div", { class: "total3" }, tuile("Total estimé", r.total), tuile("Courses", r.courses), tuile(`Essence, ${nb(r.km, 1)} km aller-retour`, r.essence)),
     r.nb > 1 ? el("p", { class: "doux", style: "margin-bottom:8px" }, `${euro(Math.abs(r.gain))} ${r.gain > 0 ? "de moins" : "de plus"} qu'avec un seul magasin.`) : null,
-    r.plan.map(m => el("div", { class: "mag" }, el("div", { class: "tete" }, el("b", {}, m.nom), el("span", { class: "doux petit" }, `${m.ville ? m.ville + ", " : ""}${nb(m.km, 1)} km`), el("span", {}, euro(m.prix))), el("div", { class: "petit doux" }, `Niveau de prix ${m.niveau}` + (m.horaires ? `. Horaires : ${m.horaires}` : "")), r.nb > 1 ? el("div", { class: "petit" }, m.articles.join(", ")) : null, el("a", { class: "lien petit", target: "_blank", rel: "noopener", href: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`${m.nom} ${m.lat.toFixed(5)},${m.lon.toFixed(5)}`) }, "Affluence en direct et itinéraire sur Google Maps"))),
+    r.utilise < r.courses - .05 ? el("p", { class: "doux", style: "margin-bottom:8px" }, `Paquets entiers comptés : tu en utilises ${euro(r.utilise)}, il t'en reste pour ${euro(r.courses - r.utilise)}.`) : null,
+    r.moinsCher ? el("p", { class: "doux", style: "margin-bottom:8px" }, `${lieuMag(r.moinsCher[0], r.moinsCher[1])} coûterait ${euro(r.moinsCher[2])} de moins, mais ton avis sur les enseignes l'a fait passer derrière.`) : null,
+    r.plan.map(m => el("div", { class: "mag" }, el("div", { class: "tete" }, el("b", {}, lieuMag(m.nom, m.ville)), el("span", { class: "doux petit" }, `${nb(m.km, 1)} km${m.avis > 0 ? ", tu aimes" : m.avis < 0 ? ", tu évites" : ""}`), el("span", {}, euro(m.prix))), el("div", { class: "petit doux" }, `Niveau de prix ${m.niveau}` + (m.horaires ? `. Horaires : ${m.horaires}` : "")), el("details", { open: r.nb > 1 ? "" : null }, el("summary", {}, `Détail des ${m.articles.length} article${m.articles.length > 1 ? "s" : ""}`), m.articles.map(([nom, n, c, u, besoin, prix, flou, veux]) => el("div", { class: "art" }, el("span", { class: "nom" }, nom, veux ? el("span", { class: "voeu" }, veux) : null, el("span", { class: "doux petit", style: "display:block" }, phraseAchat(n, c, u, besoin) + (flou ? ", prix moyen du rayon" : ""))), el("span", {}, euro(prix))))), el("a", { class: "lien petit", target: "_blank", rel: "noopener", href: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`${m.nom} ${m.ville || ""} ${m.lat.toFixed(5)},${m.lon.toFixed(5)}`) }, "Affluence en direct et itinéraire sur Google Maps"))),
     r.absents.length ? el("p", { style: "color:var(--alerte)" }, "Risque de ne pas trouver : " + r.absents.join(", ")) : null,
     el("div", { class: "mag" }, el("b", {}, "Quand y aller ?"), el("div", { class: "puces" }, r.ouvert ? el("button", { class: !r.quand ? "on" : "", clic: () => ouAcheter() }, "Maintenant") : null, r.creneaux.map(c => el("button", { class: c === r.quand ? "on" : "", clic: () => ouAcheter(c) }, quandNom(c)))),
       el("div", {}, `Affluence habituelle ${r.foule >= 70 ? "forte" : r.foule >= 40 ? "moyenne" : "faible"} : un magasin de plus est conseillé s'il fait gagner au moins ${euro(r.seuil)}.`), el("div", { class: "petit doux" }, (r.ouvert ? "" : "Les magasins sont en général fermés maintenant. ") + "Règle générale, pas une mesure du magasin.")),
     el("h2", { style: "margin:10px 0 6px" }, "En un seul magasin"), r.proches > 1 ? el("p", { class: "petit doux", style: "margin-bottom:6px" }, `Les ${r.proches} premiers sont à moins de 5 % d'écart : vu la précision, prends le plus pratique.`) : null,
-    r.classement.map(([nom, km, total, manque]) => el("div", { class: "ligne" }, el("span", { class: "nom" }, nom, el("span", { class: "doux petit" }, `  ${nb(km, 1)} km` + (manque ? `, ${manque} article(s) à trouver ailleurs` : ""))), el("b", {}, euro(total)))),
-    el("p", { class: "petit doux", style: "margin-top:8px" }, `Estimation, pas un devis : ${r.tickets} article(s) d'après tes tickets, ${r.inconnus} sans prix connu comptés à 2,50 €, le reste sur des prix de repère. Niveaux des enseignes : Que Choisir, décembre 2026. Essence : ${nb(r.litre, 3)} €/l (${r.stations ? `médiane de ${r.stations} stations proches` : "valeur par défaut, prix du jour indisponible"}).${r.estime ? " Distances approchées." : ""} Magasins : © OpenStreetMap.`),
+    r.classement.map(([nom, km, total, manque, ville, avis]) => el("div", { class: "ligne" }, el("span", { class: "nom" }, lieuMag(nom, ville), el("span", { class: "doux petit" }, `  ${nb(km, 1)} km` + (avis > 0 ? ", tu aimes" : avis < 0 ? ", tu évites" : "") + (manque ? `, ${manque} article(s) à trouver ailleurs` : ""))), el("b", {}, euro(total)))),
+    el("p", { class: "petit doux", style: "margin-top:8px" }, `Estimation, pas un devis : ${r.tickets} article(s) d'après tes tickets, ${r.inconnus} au prix moyen du rayon, le reste sur des prix de repère écrits à la main.${G().bio.length ? " Bio : + 60 %, écart mesuré par Que Choisir sur les fruits et légumes, étendu aux autres rayons." : ""}${G().fr.length ? ` Français : + ${nb(G().majoFr, 0)} %, ton réglage.` : ""} Niveaux des enseignes : Que Choisir, décembre 2026. Essence : ${nb(r.litre, 3)} €/l (${r.stations ? `médiane de ${r.stations} stations proches` : "valeur par défaut, prix du jour indisponible"}).${r.estime ? " Distances approchées." : ""} Magasins : © OpenStreetMap.`),
     el("div", { class: "barre" }, el("button", { clic: () => saisirPrix(listeCourses().filter(x => !E.coches.includes(x.nom))) }, "Entrer les prix de mon ticket"))].flat().filter(Boolean));
 }
+const lieuMag = (nom, ville) => ville && !sansAccent(nom).includes(sansAccent(ville)) ? `${nom}, ${ville}` : nom;
+// Sur un ticket on lit le prix du paquet : on le garde au kg, au litre ou à la pièce pour pouvoir changer de contenance
+const baseAchat = a => a.unite === "piece" ? 1 : 1000;
 function saisirPrix(liste, enseigne = "E.Leclerc") {
   const s = el("select", { class: "champ", "aria-label": "Magasin" }, Object.keys(ENSEIGNES).map(e => el("option", { value: e, selected: e === enseigne }, e))); s.addEventListener("change", () => saisirPrix(liste, s.value));
-  const unite = x => x.unite === "g" ? "€ / kg" : x.unite === "ml" ? "€ / litre" : "€ pièce";
-  ouvrirDessus("Prix de mon ticket", [el("div", { class: "barre" }, el("span", {}, "Acheté chez"), s), el("div", { class: "zone" }, liste.map(x => { const c = el("input", { class: "champ", type: "number", min: 0, step: .01, style: "width:96px", value: G().prix[x.nom]?.[enseigne] ?? "", "aria-label": "Prix de " + x.nom }); c.addEventListener("change", () => { const v = Number(c.value); const p = G().prix[x.nom] ||= {}; if (v > 0) p[enseigne] = v; else delete p[enseigne]; if (!Object.keys(p).length) delete G().prix[x.nom]; garder(); }); return el("div", { class: "ligne" }, el("span", { class: "nom" }, x.nom), c, el("span", { class: "doux petit", style: "width:62px" }, unite(x))); })), el("div", { class: "barre" }, el("button", { class: "on", clic: () => ouAcheter() }, "Recalculer"))]);
+  const ligne = x => {
+    const a = achatDe(x, G()), base = baseAchat(a), taille = a.contenance || base, vrac = !a.contenance, lu = G().prix[x.nom]?.[enseigne];
+    const c = el("input", { class: "champ", type: "number", min: 0, step: .01, style: "width:92px", placeholder: "€", value: lu ? Math.round(lu * taille / base * 100) / 100 : "", "aria-label": "Prix de " + x.nom });
+    const k = vrac ? null : el("input", { class: "champ", type: "number", min: 1, step: 1, style: "width:88px", value: taille, "aria-label": "Contenance de " + x.nom });
+    const noter = () => { const v = Number(c.value), T = k ? Number(k.value) || taille : taille, p = G().prix[x.nom] ||= {}; if (v > 0) p[enseigne] = Math.round(v / T * base * 10000) / 10000; else delete p[enseigne]; if (!Object.keys(p).length) delete G().prix[x.nom]; if (k && T !== taille) G().paquets[x.nom] = T; garder(); };
+    c.addEventListener("change", noter); if (k) k.addEventListener("change", noter);
+    return el("div", { class: "ligne" }, el("span", { class: "nom" }, x.nom), c, el("span", { class: "doux petit" }, vrac ? (a.unite === "piece" ? "la pièce" : a.unite === "g" ? "le kg" : "le litre") : "les"), k, vrac ? null : el("span", { class: "doux petit", style: "width:44px" }, a.unite === "piece" ? "pièces" : a.unite));
+  };
+  ouvrirDessus("Prix de mon ticket", [el("div", { class: "barre" }, el("span", {}, "Acheté chez"), s), el("div", { class: "zone" }, el("p", { class: "petit doux", style: "margin-bottom:8px" }, "Écris le prix du paquet comme sur le ticket, et change la contenance si la tienne est différente."), liste.map(ligne)), el("div", { class: "barre" }, el("button", { class: "on", clic: () => ouAcheter() }, "Recalculer"))]);
+}
+function preferences(depart = 0) {
+  const g = G(), refaire = () => { const z = $("dessus").querySelector(".zone"), h = z ? z.scrollTop : 0; garder(); preferences(depart); $("dessus").querySelector(".zone").scrollTop = h; };
+  const puces = cle => el("div", { class: "puces" }, RAYONS.filter(x => !["Maison", "Autres"].includes(x)).map(x => el("button", { class: g[cle].includes(x) ? "on" : "", "aria-pressed": g[cle].includes(x), clic: () => { g[cle] = g[cle].includes(x) ? g[cle].filter(y => y !== x) : [...g[cle], x]; refaire(); } }, x)));
+  const titre = s => el("h2", { style: "margin:12px 0 4px" }, s), majo = el("input", { class: "champ", type: "number", min: 0, max: 100, value: g.majoFr, style: "width:80px", "aria-label": "Surcoût du français" }); majo.addEventListener("change", () => { g.majoFr = Math.max(0, Math.min(100, Number(majo.value) || 0)); garder(); });
+  ouvrirDessus("Mes préférences", [el("div", { class: "zone" }, titre("Je veux du bio pour"), puces("bio"), titre("Je veux du français pour"), puces("fr"),
+    g.fr.length ? el("div", { class: "ligne" }, el("span", { class: "nom" }, "Surcoût compté pour le français", el("span", { class: "doux petit", style: "display:block" }, "Je n'ai pas trouvé de chiffre fiable : ajuste-le avec tes tickets")), majo, el("span", { class: "doux" }, "%")) : null,
+    titre("Prix ou qualité ?"), el("div", { class: "puces" }, [[0, "Le moins cher"], [10, "Équilibre"], [25, "Qualité d'abord"]].map(([v, n]) => el("button", { class: g.qualite === v ? "on" : "", "aria-pressed": g.qualite === v, clic: () => { g.qualite = v; refaire(); } }, n))),
+    el("p", { class: "petit doux" }, g.qualite ? `Une enseigne que tu évites doit être environ ${g.qualite} % moins chère pour être conseillée. Une enseigne que tu aimes a droit au même avantage.` : "Ton avis sur les enseignes n'est pas pris en compte."),
+    titre("Mon avis sur les enseignes"), Object.keys(ENSEIGNES).map(e => { const a = g.avis[e] || 0; return el("div", { class: "ligne" }, el("span", { class: "nom" }, e), [[-1, "J'évite"], [0, "Neutre"], [1, "J'aime"]].map(([v, n]) => el("button", { class: a === v ? "on" : "", "aria-pressed": a === v, "aria-label": `${n} : ${e}`, clic: () => { g.avis = { ...g.avis, [e]: v }; refaire(); } }, n))); }),
+    el("p", { class: "petit doux" }, "C'est ton avis, pas une mesure : aucune note de qualité par enseigne n'est publiée avec des chiffres. Lidl et Aldi partent sur « J'évite », change-le si tu veux.")),
+    el("div", { class: "barre" }, el("button", { class: "on", clic: () => ouAcheter(depart) }, "Voir les magasins"))]);
 }
 function reglagesMagasins() {
   const nombre = (cle, min, max, pas, u, titre) => { const c = el("input", { class: "champ", type: "number", min, max, step: pas, value: G()[cle], style: "width:90px", "aria-label": titre }); c.addEventListener("change", () => { G()[cle] = Math.max(min, Math.min(max, Number(c.value) || min)); garder(); }); return el("div", { class: "ligne" }, el("span", { class: "nom" }, titre), c, el("span", { class: "doux", style: "width:70px" }, u)); };
@@ -4155,7 +4293,7 @@ function qr(texte, taille) {
 // Un QR trop dense se lit mal : on coupe la liste en plusieurs codes si besoin
 function pagesListe(liste) {
   const lignes = ["COURSES"], octets = s => new TextEncoder().encode(s).length;
-  for (const [r, l] of parRayon(liste)) lignes.push("", r.toUpperCase(), ...l.map(x => "- " + x.nom + (x.quantite ? " " + x.quantite : "")));
+  for (const [r, l] of parRayon(liste)) lignes.push("", r.toUpperCase(), ...l.map(x => "- " + x.nom + souhaits(x).map(v => ", " + v).join("") + (x.quantite ? " " + x.quantite : "")));
   const pages = [lignes[0]];
   for (const l of lignes.slice(1)) { const k = pages.length - 1; if (octets(pages[k] + "\n" + l) > 600) pages.push(l); else pages[k] += "\n" + l; }
   return { texte: lignes.join("\n"), pages };
